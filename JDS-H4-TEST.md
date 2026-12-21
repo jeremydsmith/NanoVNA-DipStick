@@ -101,12 +101,12 @@ Compare with stock DipStick on the same unit, if you have notes from it:
    antenna is down; then SAVE doesn't ask.) Is the new dip
    where the estimate said, within about 20%? The CUT line now says
    "learned".
-5. Repeat once; the second suggestion should land closer.
-6. Switch off and on. It still says "learned" (rate kept on the card).
-7. Saved Results, SUMMARY: photograph it. Each SAVE has a row with the cut
+4. Repeat once; the second suggestion should land closer.
+5. Switch off and on. It still says "learned" (rate kept on the card).
+6. Saved Results, SUMMARY: photograph it. Each SAVE has a row with the cut
    before it and the rate it taught.
-8. If you use a serial terminal: type `dtstack`. The stack still has room.
-9. On the PC, open `LOG/TRIM.CSV` in a spreadsheet: one row per SAVE, with
+7. If you use a serial terminal: type `dtstack`. The stack still has room.
+8. On the PC, open `LOG/TRIM.CSV` in a spreadsheet: one row per SAVE, with
    the cut before it and the date and time from the H4's clock.
 
 ## 8. Things that must still be safe
