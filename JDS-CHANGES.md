@@ -216,7 +216,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   DipStick (three points around the lowest), so that item needed no change.
 - Cost: 1,212 bytes.
 
-Part A free now: 17,392 bytes. Fixed RAM: 24,960 of 32,768.
+### Menus and charts
+
+- The main menu's "SWR Chart" is now "Charts". It always had a CHART key that
+  steps through SWR, Smith and R + jX, so Smith and R + jX are gone from
+  Advanced, which keeps Choke Check and Calibrate in H4.
+- The Charts SWR scale is fixed at 1 to 4, with the 2:1 and 3:1 lines, the
+  same as Antenna Check. It was 2, 3, 5 or 10, taken from the highest SWR in
+  view.
+- Menus are numbered 1 2 3, not 01 02 03.
+- On Antenna Check, the dotted target line is white (it was yellow).
+
+Part A free now: 17,604 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

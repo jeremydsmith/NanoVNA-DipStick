@@ -632,7 +632,11 @@ static const char *const dt_menu_notes[] = {
   "Big SWR at your target, best SWR, 2:1 width and a trim hint for the chosen band.",
   "Best SWR in every band of a group, one sweep each. Good for multiband antennas.",
   "One frequency, live: SWR, impedance and L or C. For adjusting a tuner, a whip or a match.",
+#ifdef JDS_CUT
+  "SWR, Smith and R + jX across the band, with a marker. CHART (or push) for the next chart.",
+#else
   "SWR across the band with a marker. Jog moves it, tap the chart to jump.",
+#endif
   "Length, loss and open or shorted far end of a coax run. Leave the far end open.",
   "Results you saved in Antenna Check. Lay one over a live sweep to see what changed.",
   "Step-by-step open, short and load calibration on PORT 1.",
@@ -793,7 +797,13 @@ static void dt_build_model(void) {
 #endif
     break;
   case V_MENU: {
-    static const char *const labels[M_COUNT] = {"Antenna Check", "Multi-band Scan", "Tune Mode", "SWR Chart", "Cable Check",
+    static const char *const labels[M_COUNT] = {"Antenna Check", "Multi-band Scan", "Tune Mode",
+#ifdef JDS_CUT
+                                                "Charts",                 // JDS: SWR, Smith and R + jX (CHART steps through them)
+#else
+                                                "SWR Chart",
+#endif
+                                                "Cable Check",
                                                 "Saved Results", "Calibrate", "Advanced", "Settings"};
     bool any_cal = dt_own_cal();                   // starters alone still say START HERE
     M.screen = DT_SCR_MENU; M.title = "MAIN MENU"; M.numbered = 1;
@@ -808,7 +818,7 @@ static void dt_build_model(void) {
       else M.items[M_SAVED].value = "none"; }
     M.items[M_SWR].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #ifdef JDS_TRIM_CABLE
-    M.items[M_ADV].value = "charts, choke";        // JDS: no Coax Test
+    M.items[M_ADV].value = "choke, H4 cal";        // JDS: no Coax Test; the charts are on the main menu
 #else
     M.items[M_ADV].value = "charts, coax";
 #endif
@@ -849,11 +859,11 @@ static void dt_build_model(void) {
       memcpy(all, M.items, sizeof all);
       all[JDS_A_CAL] = (dt_item_t){0};
       all[JDS_A_CAL].label = "Calibrate in H4";
-      all[JDS_A_CAL].value = "Choke, Chart";
+      all[JDS_A_CAL].value = "Choke, Charts";
       for (int i = 0; i < JDS_NADV; i++) M.items[i] = all[jds_adv[i]];
       M.n_items = JDS_NADV;
       uint8_t a = jds_adv[U.sel < JDS_NADV ? U.sel : 0];
-      M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) and SWR Chart use them. Antenna Check uses the setup's, from Calibrate."
+      M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) and Charts use them. Antenna Check uses the setup's, from Calibrate."
              : dt_adv_notes[a]; }
 #endif
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");

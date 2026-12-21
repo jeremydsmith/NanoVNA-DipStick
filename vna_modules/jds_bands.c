@@ -28,7 +28,7 @@ static bool jds_band_kept(int b) {
 // review), Loss / Gain and Filter Check are left off. Rows are counted on screen; DipStick's
 // A_* numbers stay what dt_select() and the charts' way back use.
 #define JDS_A_CAL A_COUNT                       // JDS: DipStick's Calibrate, moved here from the main menu
-static const uint8_t jds_adv[] = {A_SMITH, A_RX, A_CHOKE, JDS_A_CAL};
+static const uint8_t jds_adv[] = {A_CHOKE, JDS_A_CAL};   // Smith and R + jX: on Charts (main menu), CHART key
 #define JDS_NADV ((int)sizeof jds_adv)
 static uint8_t jds_adv_row(uint8_t a) {            // A_* to its row (0 if it is left off)
   for (int i = 0; i < JDS_NADV; i++) if (jds_adv[i] == a) return (uint8_t)i;
