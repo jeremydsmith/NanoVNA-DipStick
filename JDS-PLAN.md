@@ -30,11 +30,12 @@ Removed (D and F):
 - Stars and the GOOD / OK / HIGH verdict, help screens (the club uses a stock
   DipStick unit)
 
-Kept, but off the menus (C): Smith Chart, Coax Test, Tune Mode.
+Kept, but off the menus: Smith Chart, Coax Test, Tune Mode (C), and
+Multi-band Scan (switching bands on Antenna Check does the same job).
 
 Kept as they are (C+ and up): Choke Check (balun checks with 1 to 2
 radials), Cable Check (the RG-8X's length and loss), Antenna Check, SWR Chart,
-R + jX, Saved Results, Multi-band Scan, Calibrate with This band only, HF ALL,
+R + jX, Saved Results, Calibrate with This band only, HF ALL,
 VHF/UHF and Everything, Custom range, Settings, SD backup.
 
 ## 4.1 + 4.2 SD calibrations by band and setup, made by BATCH CALIBRATE
@@ -45,16 +46,19 @@ is made by this firmware, so it knows exactly what each file holds.
 - **BATCH CALIBRATE:** pick a setup and the bands (e.g. 40, 30, 20, 17, 15,
   12, 10m; or 2m, 70cm, GMRS). OPEN is swept on every band, then SHORT on every
   band, then LOAD on every band: three connector swaps in all, not three per
-  band. 201 points per band, each covering band � margin (4.3). DipStick's
+  band. 201 points per band, each covering band ± margin (4.3). DipStick's
   wrong-part checks run at every step, on every band. One file per band.
 - Files on the SD card, one per band and setup: `CAL/<BAND>_<SETUP>.cal`
   (e.g. `CAL/20M_RG8X50.cal`). The same record DipStick already writes for
   its SD backup (`properties_t`, with its magic number and checksum).
-- **SETUP key** after choosing a band: the setups (PORT, PIGTAIL, RG8X 50FT,
-  and any others found on the card). A band with no file for the setup shows
+- **Setups are named by what sits between the H4 and the antenna**, e.g.
+  `PORT`, `PIGTAIL`, `RG8X 50'`, `RG8 10'`, `KMR400 40'`. Any name can be
+  added; the SETUP list shows the ones found on the card.
+- **SETUP key** after choosing a band: the setups. A band with no file for the setup shows
   NO CAL, with a key into BATCH CALIBRATE for it.
 - **Banner** on every measuring screen: the setup, the file and **(R)** how
-  good the calibration is, e.g. `via RG8X 50FT � 20M_RG8X50.cal � 25 kHz step`.
+  good the calibration is, e.g. `RG8X 50' · 20m · 25 kHz step`, so it is always clear which cable
+  the calibration was made through.
 - Loaded into RAM. DipStick's internal flash slots and its own calibration
   wizard work exactly as before; this is in addition.
 
@@ -71,8 +75,8 @@ is made by this firmware, so it knows exactly what each file holds.
 ## 4.4 Antenna Check, dip first
 
 - Big readout: best SWR and its frequency, then "X kHz below/above target".
-- Rows: SWR at target, Z at dip, band-edge SWR. DipStick's other rows stay
-  reachable.
+- Rows: SWR at target, Z at dip, band-edge SWR. The 2:1 width row goes
+  (band-edge SWR says enough). DipStick's other rows stay reachable.
 - **(R) The dip comes from a curve fitted around the lowest points**, not the
   single lowest point: steadier on the noisy UHF bands, and finer than one step.
 - **(R) Precision follows the calibration:** SWR to one decimal on a STARTER or
@@ -102,19 +106,24 @@ is made by this firmware, so it knows exactly what each file holds.
     from it only after confirmation.
   - UNDO removes the last entry.
 
-## 4.6 WIDE / FOLLOW for a dip off screen
+## 4.6 PAN: the jog slides the sweep (replaces WIDE / FOLLOW)
 
-- Detect: best SWR at the sweep edge with the curve still falling. Show
-  "DIP BELOW 27.5 MHz ◀" (or above) instead of a false best SWR.
-- WIDE: a wider sweep on a wide calibration (your wide HF file for the setup,
-  else DipStick's HF ALL or Everything), with an orange ROUGH banner.
-  - **(R) The span is chosen so the calibration stays fine enough** for the
-    cable, not a fixed ±25%. The firmware measures, from the calibration
-    itself, how far the cable turns the phase between two calibration points.
-    Too far (for example DipStick's VHF/UHF preset through 50 ft of RG8X: about
-    96° per point) means it says so and shows a direction, not a cut number.
-- FOLLOW: the window follows the dip after each cut. Once the dip is inside band
-  ± margin, back to the normal view and the band's own calibration.
+- On Antenna Check the jog slides the sweep window left or right, in steps of
+  about half a window, so a dip off the edge is found by rolling the wheel. The
+  lowest point on screen is marked, with its frequency. No automatic WIDE or
+  FOLLOW modes.
+- Today the jog there nudges the TARGET. With saved per-band targets (4.3) that
+  is rarely needed; the TARGET row is still set by tapping it (keypad).
+- Off the edge of the band's own calibration, the sweep uses the widest
+  calibration that covers it (the setup's wide HF file, else HF ALL or
+  Everything) and shows an orange ROUGH banner.
+  - **(R)** The firmware measures, from the calibration itself, how far the
+    cable turns the phase between two calibration points. Too far (for example
+    DipStick's VHF/UHF preset through 50 ft of RG8X: about 96° per point)
+    means it marks the lowest point but gives no cut number.
+- Push (or a key) jumps back to the band's own window and calibration.
+- A dip at the very edge of the sweep, with the curve still falling, is shown
+  as "DIP BELOW 27.15 MHz ◀" (or above) rather than as a false best SWR.
 
 ## 4.7 Trim log on SD
 
