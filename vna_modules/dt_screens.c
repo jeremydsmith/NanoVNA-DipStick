@@ -783,7 +783,7 @@ static const char *const cal_part[3] = {"OPEN", "SHORT", "LOAD"};
 
 #if defined(DT_HOST_PORT_ARROW) && !DT_SMALL
 #include "dt_port_arrow.h"   // 4" host picture; the 2.8" build names the port in words instead   // the host's own picture of its ports: port_arrow() and DT_PORT1_HINT
-#elif defined(DT_FV2) || DT_SMALL
+#elif defined(DT_FV2) || DT_SMALL || defined(JDS_TRIM_PORT_ARROW)   // JDS: words only, right whichever way up the H4 is held
 static void port_arrow(void) {
   // NanoVNA-F V2: say which port, without pointing (the unit can be held more than one way)
   dt_text(DT_W / 2, 26, &dt_font_big, T->accent_text, DT_CENTER, "PORT 1");

@@ -21,7 +21,35 @@ feature back. `jds_config.h` is included from `nanovna.h` and `dt_screens.h`
 | `JDS_TRIM_QR` | QR codes on About | 572 | `dt_screens.c`: About screen |
 | `JDS_TRIM_STARS` | SWR stars (Choke Check keeps its rating squares) | 108 | `dt_screens.c`: `dt_stars()` returns 0 |
 
-Part A free with all four: 15,740 bytes.
+| `JDS_TRIM_PORT_ARROW` | the "PORT 1, top right" arrow on calibration steps; words only, as the NanoVNA-F V2 build has (Settings > Screen > Flipped turns the H4 ports-down, touch and jog included) | 168 | `dt_screens.c`: `port_arrow()` choice |
+
+Part A free with the first four: 15,740 bytes.
+
+### SD calibrations by setup, BATCH CALIBRATE (JDS-PLAN.md 4.1 to 4.3)
+
+Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
+`vna_modules/jds_sdcal.c` and `jds_sdcal.h`, hooks marked `// JDS:` in
+`dt_ui.c`, `dt_analyzer.c`, `dt_screens.c/h`.
+
+- Setups are folders on the card, `CAL/<setup>/<band>.cal` (DipStick's
+  `properties_t`, magic and checksum checked on reading). `CAL/SETUP.TXT`
+  names the one in use. "Built-in" is DipStick's flash calibrations, unchanged.
+- Main menu row 2 (was Multi-band Scan) is **Setup**: Built-in, the card's
+  setups, New setup (cable and length, e.g. `RG-8X 50'`).
+- Main menu row 3 (was Tune Mode) is **Batch Calibrate**: tick bands (40m to
+  10m, 2m, 70cm, GMRS), START, then OPEN on every band, SHORT on every band,
+  LOAD on every band. DipStick's wrong-part checks run on each band; IGNORE
+  and MEASURE AGAIN work per band. OPEN and SHORT readings wait in
+  `CAL/_BATCH.TMP` between passes.
+- With a setup in use, a band uses only that setup's file (else NO CAL, and
+  CAL on Antenna Check opens Batch Calibrate with the band ticked). The status
+  bar shows the setup's name in place of CAL OK.
+- Every band is swept and calibrated 500 kHz either side of its edges.
+- TARGET: 20m 14.150, 17m 18.110, 15m 21.200, 12m 24.930, 10m 28.300,
+  GMRS 462.600 MHz.
+- Cost: about 6.4 KB of part A, 312 bytes of RAM.
+
+Part A free now: 9,300 bytes.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
