@@ -22,6 +22,8 @@
 // Band presets (ITU Region 2 / US base edges). Menu groups: see DT_BAND_* in
 // nanovna.h. Region 1/3 edges come from dt_edge_ov via dt_band_lo/hi.
 //------------------------------------------------------------------------------
+#include "jds_sdcal.h"   // JDS: the fork's SD calibrations, margins and targets
+
 const dt_band_t dt_bands[DT_BANDS_ALL] = {
   {  1800000,   2000000, "160m"},
   {  3500000,   4000000, "80m" },
@@ -243,6 +245,9 @@ void dt_itu_apply(int region) {
 
 freq_t dt_mode_target(int band, int mode) {
   if (band < 0 || band >= DT_BANDS_ALL) return 0;
+#ifdef JDS_TARGETS
+  if ((mode <= DT_MODE_BAND || mode >= DT_MODE_COUNT) && jds_target(band)) return jds_target(band);   // JDS
+#endif
   if (mode <= DT_MODE_BAND || mode >= DT_MODE_COUNT)
     return dt_band_center(band);
 #ifdef DT_CUSTOM_RANGE
@@ -715,13 +720,16 @@ float dt_coaxtest_z0(dt_cable_t *c) {
 
 int dt_band_cal_slot(int b) {
   if (b < 0 || b >= DT_BANDS_ALL) return -1;
+#ifdef JDS_SETUPS
+  if (jds_setup_on()) return jds_band_have(b) ? JDS_SD_SLOT : -1;   // JDS: the setup's file on the card, or none
+#endif
 #ifdef DT_CUSTOM_RANGE
   if (b == DT_BAND_CUSTOM) return dt_custom_hi > dt_custom_lo ? dt_find_cal_slot(dt_custom_lo, dt_custom_hi) : -1;
   // What dt_select_band() loads: a calibration that covers the whole view, half a band each side,
   // before one that covers the band alone. Without this the lists could name another calibration
   // than the one a band is measured with: one made for a custom range can cover a band's own edges
   // and not its view.
-  { freq_t lo = dt_band_lo(b), hi = dt_band_hi(b), margin = (hi - lo) / 2;
+  { freq_t lo = dt_band_lo(b), hi = dt_band_hi(b), margin = JDS_VIEW_MARGIN(lo, hi);   // JDS
     int slot = dt_find_cal_slot(lo - margin, hi + margin);
     if (slot >= 0) return slot; }
 #endif
@@ -922,7 +930,7 @@ int dt_cal_repair(void) {
 int dt_select_band(int b) {
   if (b < 0 || b >= DT_BANDS_ALL) return -1;
   freq_t lo = dt_band_lo(b), hi = dt_band_hi(b);
-  freq_t margin = (hi - lo) / 2;                     // show half a band each side
+  freq_t margin = JDS_VIEW_MARGIN(lo, hi);           // show half a band each side (JDS: 500 kHz)
 #ifdef DT_CUSTOM_RANGE
   if (b == DT_BAND_CUSTOM) {
     if (hi <= lo) return -1;                         // none set
@@ -934,6 +942,9 @@ int dt_select_band(int b) {
   int slot = dt_find_cal_slot(start, stop);
   if (slot < 0) slot = dt_find_cal_slot(lo, hi);
   DT_LOG("band %d slot %d", b, slot);
+#ifdef JDS_SETUPS
+  if (jds_setup_on()) { if (jds_band_load(b) < 0) cal_status &= ~CALSTAT_APPLY; } else   // JDS: the setup's file, or NO CAL
+#endif
   if (slot >= 0) load_properties(slot);
   else cal_status &= ~CALSTAT_APPLY;                 // a calibration for another range would be wrong here: show NO CAL
   set_sweep_frequency(ST_START, start);

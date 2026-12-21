@@ -97,6 +97,9 @@ typedef struct {
   // status bar
   const char *title;           // e.g. "ANTENNA CHECK"
   const char *band;            // e.g. "20m" or NULL
+#ifdef JDS_SETUPS
+  const char *setup;           // JDS: the setup the calibration was made through, shown in place of CAL OK
+#endif
   int8_t cal;                  // 1 ok, 2 starter (approximate), 0 none, -1 not shown
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use

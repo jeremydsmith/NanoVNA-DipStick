@@ -10,6 +10,7 @@
  */
 #ifdef __DT_UI__
 #include "dt_screens.h"
+#include "jds_sdcal.h"   // JDS
 #ifndef DT_BANDS_ALL
 #define DT_BANDS_ALL DT_BAND_COUNT   // a build without the custom range (the ports define only DT_BAND_COUNT)
 #endif
@@ -49,7 +50,8 @@ void lcd_set_flip(bool flip);
 
 enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV,
        V_CUSTOM,     // V_CUSTOM: BANDS > Custom range (only with DT_CUSTOM_RANGE)
-       V_FILTER, V_CHOKE };   // Filter Check and Choke Check on PORT 2 (only with DT_S21)
+       V_FILTER, V_CHOKE,
+       V_JDS_SETUP, V_JDS_BATCH, V_JDS_NEW };   // JDS: jds_sdcal.c's screens   // Filter Check and Choke Check on PORT 2 (only with DT_S21)
 
 // Main menu entries
 // Cable Check coax types: velocity factor (typical; foam and solid versions differ)
@@ -356,7 +358,7 @@ static const char *dt_slot_name(int slot) {
 }
 
 static void dt_view_range(int b, freq_t *lo, freq_t *hi) {
-  freq_t m = (dt_band_hi(b) - dt_band_lo(b)) / 2;
+  freq_t m = JDS_VIEW_MARGIN(dt_band_lo(b), dt_band_hi(b));   // JDS: was half a band
 #ifdef DT_CUSTOM_RANGE
   if (b == DT_BAND_CUSTOM) m = 0;                  // swept, and calibrated, exactly as typed
 #endif
@@ -737,6 +739,8 @@ static void __attribute__((noinline)) dt_res_find(int k) {
   dt_at_freq(M.res_f, &M.res_swr, &M.res_r, &x);              // the nearest point's
 }
 #endif
+#include "jds_sdcal.c"   // JDS: SD calibrations by setup, BATCH CALIBRATE
+
 static void dt_build_model(void) {
   memset(&M, 0, sizeof M);
   M.theme = DT_THEME_IDX;
@@ -788,6 +792,9 @@ static void dt_build_model(void) {
                           ? "Starter calibrations let you measure now, roughly. Calibrate with your kit for real accuracy: about a minute per range."
                           : "No calibration saved yet. Start with Calibrate: it takes about a minute and you only do it once.")
                       : dt_menu_notes[U.sel < M_COUNT ? U.sel : 0];
+#ifdef JDS_SETUPS
+    jds_menu_model();                              // JDS: Setup and Batch Calibrate rows
+#endif
     dt_set_keys("BACK", "UP", "DOWN", "OPEN");
     break;
   }
@@ -808,6 +815,9 @@ static void dt_build_model(void) {
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");
     break;
   }
+#ifdef JDS_SETUPS
+  case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_model(); break;   // JDS
+#endif
   case V_CHECK: {
     M.screen = DT_SCR_CHECK; M.title = "ANTENNA CHECK";
     M.band = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
@@ -900,6 +910,9 @@ static void dt_build_model(void) {
     for (int i = 0; i < n && i < DT_LIST_MAX; i++) {
       int slot = dt_band_cal_slot(first + i);
       M.items[i].label = dt_bands[first + i].name;
+#ifdef JDS_SETUPS
+      if (slot == JDS_SD_SLOT) M.items[i].value = jds_setup_name(); else   // JDS
+#endif
       M.items[i].value = slot >= 0 ? dt_cal_label(slot, first + i) : "NO CAL";
       M.items[i].value_warn = slot < 0;
     }
@@ -953,6 +966,9 @@ static void dt_build_model(void) {
     break;
   case V_CAL_STEP:
     M.screen = DT_SCR_CAL_STEP; M.cal_name = dt_cal_name;
+#ifdef JDS_SETUPS
+    if (U.cal_range == JDS_CAL_BATCH) M.cal_name = J.title;   // JDS: "20m 3/7"
+#endif
     M.cal_step = U.cal_step; M.cal_done_mask = U.cal_done; M.cal_warn = U.cal_warn; M.cal_busy = U.cal_busy;
     M.key_wide_last = 1;
 #ifdef DT_S21
@@ -1448,6 +1464,9 @@ static void dt_render(void) {
   DT_STEP("render v%d", U.view);
   dt_gfx_set_memory(dt_gfx_mem, sizeof dt_gfx_mem);
   dt_build_model();
+#ifdef JDS_SETUPS
+  if (M.cal == 1 && jds_setup_on()) M.setup = jds_setup_name();   // JDS: the status bar names the setup
+#endif
   DT_STEP(" model ok scr%d stars%d", M.screen, M.stars);
   dt_screen_build(&M);
   DT_STEP(" built %d prims ovf%d", dt_gfx_prim_count(), dt_gfx_overflow());
@@ -1719,6 +1738,9 @@ static int dt_band_only_slot(freq_t lo, freq_t hi) {
 #endif
 
 static void dt_cal_advance(void) {
+#ifdef JDS_SETUPS
+  if (U.cal_range == JDS_CAL_BATCH) { jds_batch_ignore(); return; }   // JDS: IGNORE on a batch step
+#endif
   U.cal_warn = 0;
   U.cal_done |= 1 << U.cal_step;
   if (U.cal_step < 2) { U.cal_step++; U.dirty = true; return; }
@@ -1883,6 +1905,9 @@ static void dt_thru_measure(void);
 static void dt_cal_measure(void) {
 #ifdef DT_S21
   if (U.cal_step == 3) { dt_thru_measure(); return; }
+#endif
+#ifdef JDS_SETUPS
+  if (U.cal_range == JDS_CAL_BATCH) { jds_batch_measure(); return; }  // JDS: every band of the batch
 #endif
   U.cal_busy = 1; U.cal_warn = 0;
   dt_render();                                     // show "measuring" first
@@ -2421,6 +2446,9 @@ static int dt_list_len(void) {
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
     case V_SETTINGS:  return S_COUNT;
     case V_SAVED:     return dt_saved_count();
+#ifdef JDS_SETUPS
+    case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: return jds_list_len();   // JDS
+#endif
   }
   return 0;
 }
@@ -2502,8 +2530,14 @@ static void dt_back(void) {
 #endif
       if (dt_band >= 0) dt_select_band(dt_band);
       else { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); }
+#ifdef JDS_SETUPS
+      if (jds_batch_back()) break;                 // JDS
+#endif
       dt_go(V_CAL_SETUP, U.cal_range); break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
+#ifdef JDS_SETUPS
+    case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_back(); break;   // JDS
+#endif
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
@@ -2557,7 +2591,7 @@ static void dt_open_check(void) {
 
 static void dt_open_band(int b) {
   U.cmp_seq = 0;
-  if (dt_band_cal_slot(b) < 0) {                   // no calibration covers it: calibrate first
+  if (!JDS_ON && dt_band_cal_slot(b) < 0) {       // no calibration covers it: calibrate first (JDS: with a setup, Antenna Check says NO CAL and CAL goes to Batch Calibrate)
     dt_band = b;
     int sel = DT_CAL_SEL_BAND;
     for (int i = 0; i < DT_CAL_WIDE; i++)
@@ -2900,6 +2934,9 @@ static void dt_select(void) {
   case V_HELP: dt_back(); break;
   case V_CABLE_TBL: dt_back(); break;
   case V_MENU:
+#ifdef JDS_SETUPS
+    if (jds_menu_select(U.sel)) break;             // JDS: Setup, Batch Calibrate
+#endif
     switch (U.sel) {
       case M_CHECK:    if (dt_band >= 0) dt_open_check(); else dt_go(V_GROUPS, 0); break;
       case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
@@ -2912,6 +2949,9 @@ static void dt_select(void) {
       case M_ADV:      dt_go(V_ADV, 0); break;
     }
     break;
+#ifdef JDS_SETUPS
+  case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_select(); break;   // JDS
+#endif
   case V_ADV:
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
@@ -3113,6 +3153,9 @@ static void dt_key(int k) {
     }
     if (k == 3) dt_band_step(1);
     if (k == 4) {
+#ifdef JDS_SETUPS
+      if (!dt_cal_ok() && JDS_ON && dt_band >= 0) jds_batch_open_band(dt_band); else   // JDS: CAL with a setup: Batch Calibrate
+#endif
       if (!dt_cal_ok()) {                           // CAL: calibrate this band's range
         int sel = dt_band >= 0 ? DT_CAL_SEL_BAND : 0;
         for (int i = 0; dt_band >= 0 && i < DT_CAL_WIDE; i++)
@@ -3124,6 +3167,9 @@ static void dt_key(int k) {
       }
     }
     break;
+#ifdef JDS_SETUPS
+  case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_key(k); break;   // JDS
+#endif
   case V_MULTI:
     if (U.multi_busy) break;
     if (k == 0) dt_back();

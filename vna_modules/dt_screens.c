@@ -122,6 +122,9 @@ static void status_bar(const dt_model_t *m) {
   }
   if (m->cal >= 0) {
     const char *s = m->cal == 2 ? "STARTER" : m->cal ? "CAL OK" : "NO CAL";
+#ifdef JDS_SETUPS
+    if (m->cal == 1 && m->setup) s = m->setup;    // JDS
+#endif
     w = dt_text_width(&dt_font_small, s) + 12;
     r -= w;
     dt_text(r + 6, 5, &dt_font_small, m->cal == 1 ? T->text : T->warn, DT_LEFT, s);

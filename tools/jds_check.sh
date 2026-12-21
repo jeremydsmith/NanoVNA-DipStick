@@ -61,6 +61,11 @@ gcc $SAN -o "$B/jds_sdcard_test" jds_sdcard_test.c jds_sdcard.c && "$B/jds_sdcar
 if bash jds_build.sh > "$B/live_build.log" 2>&1; then
   ./jds_live --fresh --play "feed:2 key:Return key:Return part:open key:Return part:short key:Return part:load key:Return key:F2 key:Return part:antenna ant:1 sweep key:F2 key:Return tap:160,382 sweep:2" \
     && echo "jds_live: calibrate through RG8X, 10m Antenna Check: ran" || bad "jds_live scripted run"
+  # BATCH CALIBRATE: a new setup (RG-8X 50'), OPEN / SHORT / LOAD over 40m to 10m, one file a band
+  rm -rf sdcard; mkdir sdcard
+  ./jds_live --fresh --play "feed:2 tap:160,76 tap:160,76 tap:160,112 key:Escape tap:160,112 key:F4 part:open key:Return part:short key:Return part:load key:Return" \
+    && [ "$(ls sdcard/CAL/*/*.cal 2>/dev/null | wc -l)" = 7 ] \
+    && echo "jds_live: batch calibrate 7 HF bands onto the card: 7 files" || bad "jds_live batch calibrate"
 else tail -20 "$B/live_build.log"; bad "jds_live build"; fi
 
 step "host unit tests"

@@ -12,4 +12,9 @@
 #define JDS_TRIM_STARS        // the SWR stars (Choke Check keeps its rating squares)
 #define JDS_TRIM_QR           // the QR codes on the About screen
 
+// JDS features
+#define JDS_SETUPS            // calibrations on the SD card by band and setup; BATCH CALIBRATE
+#define JDS_BAND_MARGIN       // every band swept and calibrated with 500 kHz either side
+#define JDS_TARGETS           // K1KFX's TARGET on each band
+
 #endif
