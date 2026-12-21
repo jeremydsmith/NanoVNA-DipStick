@@ -49,7 +49,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   GMRS 462.600 MHz.
 - Cost: about 6.4 KB of part A, 312 bytes of RAM.
 
-Part A free now: 9,300 bytes.
+### Band lists and Advanced (JDS-PLAN.md 4.0)
+
+- `JDS_BANDS` (`vna_modules/jds_bands.c`): BANDS shows HF (40m to 10m),
+  VHF / UHF (2m, 70cm), GMRS (opens straight away) and Custom range. BAND up
+  and down on Antenna Check step through those bands only. Every band stays in
+  `dt_bands[]`: saved results and the power-on band are stored by its index.
+  Hooks: the group screens in `dt_ui.c` go through `DT_G*` macros.
+- `JDS_TRIM_ADV`: Advanced shows Smith Chart, R + jX Chart and Choke Check.
+  Coax Test, Loss / Gain and Filter Check are off the menu (code still in).
+- Cost: 212 bytes of part A.
+
+Part A free now: 9,088 bytes.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

@@ -198,6 +198,14 @@ static const struct { const char *name, *span; uint8_t first, count; } dt_groups
   {"Other services", "Air \x80 Marine \x80 GMRS \x80 CB", DT_BAND_SVC_FIRST, DT_BAND_COUNT - DT_BAND_SVC_FIRST},
 };
 #define DT_GROUPS 4
+#include "jds_bands.c"   // JDS: K1KFX's band groups (JDS_BANDS) and Advanced rows (JDS_TRIM_ADV)
+#ifndef JDS_BANDS
+#define DT_NGROUPS     DT_GROUPS                   // JDS: the band lists, through these
+#define DT_GNAME(g)    dt_groups[g].name
+#define DT_GSPAN(g)    dt_groups[g].span
+#define DT_GN(g)       dt_groups[g].count
+#define DT_GBAND(g, i) (dt_groups[g].first + (i))
+#endif
 
 #if defined(DT_S21)
 #define DT_MULTI_MAX 12                         // and Choke Check's twelve rows, 160m to 2m
@@ -385,6 +393,9 @@ static int dt_sd_restore(uint8_t mark);
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 static void dt_go(uint8_t view, uint8_t sel) {
+#ifdef JDS_TRIM_ADV
+  if (view == V_ADV) sel = jds_adv_row(sel);       // JDS: DipStick names an A_* row; on screen it is counted
+#endif
   if (view != U.view) DT_LOG("view %d -> %d", U.view, view);
   if (U.view == V_TUNE && view != V_TUNE && view != V_KEYPAD && view != V_HELP) dt_tune_leave();   // keypad and help stay in Tune Mode
 #ifdef DT_S21
@@ -812,6 +823,13 @@ static void dt_build_model(void) {
     M.items[A_COAXT].value = "Z0, VF";
     M.n_items = A_COUNT;
     M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
+#ifdef JDS_TRIM_ADV
+    { dt_item_t all[A_COUNT];                      // JDS: only jds_adv[]'s rows, in that order
+      memcpy(all, M.items, sizeof all);
+      for (int i = 0; i < JDS_NADV; i++) M.items[i] = all[jds_adv[i]];
+      M.n_items = JDS_NADV;
+      M.note = dt_adv_notes[jds_adv[U.sel < JDS_NADV ? U.sel : 0]]; }
+#endif
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");
     break;
   }
@@ -889,31 +907,31 @@ static void dt_build_model(void) {
   }
   case V_GROUPS:
     M.screen = DT_SCR_LIST; M.title = "BANDS";
-    for (int i = 0; i < DT_GROUPS; i++) { M.items[i].label = dt_groups[i].name; M.items[i].value = dt_groups[i].span; }
-    M.n_items = DT_GROUPS;
+    for (int i = 0; i < DT_NGROUPS; i++) { M.items[i].label = DT_GNAME(i); M.items[i].value = DT_GSPAN(i); }   // JDS: DT_G*
+    M.n_items = DT_NGROUPS;
     M.note = "Pick a group, then a band. Bands without a calibration go straight to the calibration steps.";
 #ifdef DT_CUSTOM_RANGE
     { static char span[28];                        // "1234.567-1234.567 MHz"
-      M.items[DT_GROUPS].label = "Custom range";
+      M.items[DT_NGROUPS].label = "Custom range";
       if (dt_custom_hi) {
         char *t = dt_fmt_mhz3(span, dt_custom_lo); *t++ = '\x83'; strcpy(dt_fmt_mhz3(t, dt_custom_hi), " MHz");
-        M.items[DT_GROUPS].value = span;
-      } else M.items[DT_GROUPS].value = "type your own";
-      M.n_items = DT_GROUPS + 1;
+        M.items[DT_NGROUPS].value = span;
+      } else M.items[DT_NGROUPS].value = "type your own";
+      M.n_items = DT_NGROUPS + 1;
       M.note = "Pick a group, then a band, or type a range of your own. Bands without a calibration go straight to the calibration steps."; }
 #endif
     dt_set_keys(dt_band >= 0 ? "BACK" : "MENU", "UP", "DOWN", "SELECT");
     break;
   case V_BANDS: {
-    M.screen = DT_SCR_LIST; M.title = dt_groups[U.group].name;
-    int first = dt_groups[U.group].first, n = dt_groups[U.group].count;
+    M.screen = DT_SCR_LIST; M.title = DT_GNAME(U.group);   // JDS: DT_G*
+    int n = DT_GN(U.group);
     for (int i = 0; i < n && i < DT_LIST_MAX; i++) {
-      int slot = dt_band_cal_slot(first + i);
-      M.items[i].label = dt_bands[first + i].name;
+      int b = DT_GBAND(U.group, i), slot = dt_band_cal_slot(b);
+      M.items[i].label = dt_bands[b].name;
 #ifdef JDS_SETUPS
       if (slot == JDS_SD_SLOT) M.items[i].value = jds_setup_name(); else   // JDS
 #endif
-      M.items[i].value = slot >= 0 ? dt_cal_label(slot, first + i) : "NO CAL";
+      M.items[i].value = slot >= 0 ? dt_cal_label(slot, b) : "NO CAL";
       M.items[i].value_warn = slot < 0;
     }
     M.n_items = n;
@@ -2431,18 +2449,22 @@ static void dt_choke_leads(void) {
 static int dt_list_len(void) {
   switch (U.view) {
     case V_MENU:      return M_COUNT;
+#ifdef JDS_TRIM_ADV
+    case V_ADV:       return JDS_NADV;             // JDS
+#else
     case V_ADV:       return A_COUNT;
+#endif
     case V_MULTI:     return U.multi_n;
 #ifdef DT_S21
     case V_CHOKE:     return U.multi_n;
 #endif
 #ifdef DT_CUSTOM_RANGE
-    case V_GROUPS:    return DT_GROUPS + 1;        // and Custom range
+    case V_GROUPS:    return DT_NGROUPS + 1;       // and Custom range
     case V_CUSTOM:    return 3;
 #else
-    case V_GROUPS:    return DT_GROUPS;
+    case V_GROUPS:    return DT_NGROUPS;
 #endif
-    case V_BANDS:     return dt_groups[U.group].count;
+    case V_BANDS:     return DT_GN(U.group);
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
     case V_SETTINGS:  return S_COUNT;
     case V_SAVED:     return dt_saved_count();
@@ -2548,7 +2570,7 @@ static void dt_back(void) {
 #endif
       dt_go(U.kp_target ? V_CHECK : V_TUNE, 0); break;
 #ifdef DT_CUSTOM_RANGE
-    case V_CUSTOM:    dt_go(V_GROUPS, DT_GROUPS); break;
+    case V_CUSTOM:    dt_go(V_GROUPS, DT_NGROUPS); break;
 #endif
     case V_CHART:                                  // back to the menu it was opened from
 #ifdef DT_S21
@@ -2618,9 +2640,15 @@ static int dt_band_step_target(int dir) {
   if (dt_band < DT_BAND_LORA_FIRST)     { first = DT_BAND_HF_FIRST;   end = DT_BAND_LORA_FIRST; }
   else if (dt_band < DT_BAND_SVC_FIRST) { first = DT_BAND_LORA_FIRST; end = DT_BAND_SVC_FIRST; }
   else                                  { first = DT_BAND_SVC_FIRST;  end = DT_BAND_COUNT; }
+#ifdef JDS_BANDS
+  first = 0; end = DT_BAND_COUNT;                  // JDS: one chain, K1KFX's bands only (70cm steps up to GMRS)
+#endif
   freq_t cur = dt_band_lo(dt_band);
   int best = -1;
   for (int b = first; b < end; b++) {
+#ifdef JDS_BANDS
+    if (!jds_band_kept(b)) continue;
+#endif
     freq_t f = dt_band_lo(b);
     if (dir > 0 ? f <= cur : f >= cur) continue;
     if (best >= 0 && (dir > 0 ? f >= dt_band_lo(best) : f <= dt_band_lo(best))) continue;
@@ -2953,6 +2981,9 @@ static void dt_select(void) {
   case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_select(); break;   // JDS
 #endif
   case V_ADV:
+#ifdef JDS_TRIM_ADV
+    U.sel = jds_adv[U.sel < JDS_NADV ? U.sel : 0];   // JDS: the row's A_* (dt_go() turns it back into a row)
+#endif
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
 #ifdef DT_S21
@@ -2987,16 +3018,16 @@ static void dt_select(void) {
 #endif
   case V_GROUPS: {
 #ifdef DT_CUSTOM_RANGE
-    if (U.sel == DT_GROUPS) { dt_custom_open(); break; }
+    if (U.sel == DT_NGROUPS) { dt_custom_open(); break; }
 #endif
     U.group = U.sel;
+    if (DT_GN(U.group) == 1) { dt_open_band(DT_GBAND(U.group, 0)); break; }   // JDS: a one-band group (GMRS) opens it
     int sel = 0;
-    if (dt_band >= dt_groups[U.group].first && dt_band < dt_groups[U.group].first + dt_groups[U.group].count)
-      sel = dt_band - dt_groups[U.group].first;
+    for (int i = 0; i < DT_GN(U.group); i++) if (DT_GBAND(U.group, i) == dt_band) sel = i;
     dt_go(V_BANDS, sel);
     break;
   }
-  case V_BANDS:     dt_open_band(dt_groups[U.group].first + U.sel); break;
+  case V_BANDS:     dt_open_band(DT_GBAND(U.group, U.sel)); break;
   case V_CAL_SETUP:
 #ifdef DT_CAL_EVERYTHING
     U.clr_armed = 0;
