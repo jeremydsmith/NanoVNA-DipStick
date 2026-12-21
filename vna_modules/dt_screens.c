@@ -534,6 +534,11 @@ static int graph_y(float swr) {
   return G_Y + G_H - (int)((swr - 1.0f) * G_H / 3.0f);
 }
 
+#ifdef JDS_PAN
+#define JDS_SWR_DEC (m->rough ? 1 : 2)          // JDS: (R) one decimal on a ROUGH view, two on the band's own calibration
+#else
+#define JDS_SWR_DEC 2
+#endif
 static void build_check(const dt_model_t *m) {
   char b1[32], b2[32];
   // Hero row: big SWR
@@ -547,7 +552,7 @@ static void build_check(const dt_model_t *m) {
     dt_text(18, y + 64, &dt_font_body, T->para, DT_LEFT, "Check coax and connector");
   } else {
     float ts = m->t_swr;                             // the big number: SWR where you'll operate
-    if (ts < 9.995f) dt_fmt_fixed(b1, ts, 2); else strcpy(b1, "HI");
+    if (ts < 9.995f) dt_fmt_fixed(b1, ts, JDS_SWR_DEC); else strcpy(b1, "HI");
     dt_text(14, y + 4, &dt_font_huge, DT_ROUGH(m) ? T->muted : T->strong, DT_LEFT, dt_strdup(b1));
     const char *tag; dt_color_t tc;
     if (DT_ROUGH(m))           { tag = "NO CAL"; tc = T->warn; }   // a number, but no verdict on it
@@ -567,7 +572,7 @@ static void build_check(const dt_model_t *m) {
   // Best SWR in the sweep and where it is; at the sweep edge the real dip is further out
   dt_color_t bc = T->text;
   if (ok) {
-    char *p = m->swr < 9.995f ? dt_fmt_fixed(b1, m->swr, 2) : cat(b1, "HI");
+    char *p = m->swr < 9.995f ? dt_fmt_fixed(b1, m->swr, JDS_SWR_DEC) : cat(b1, "HI");
     if (m->flags & DTM_DIP_BELOW)      { cat(p, " at low edge");  bc = T->warn; }
     else if (m->flags & DTM_DIP_ABOVE) { cat(p, " at high edge"); bc = T->warn; }
     else {
@@ -596,9 +601,9 @@ static void build_check(const dt_model_t *m) {
 #if !DT_SMALL        // 2.8": dropped, the sweep graph carries the edges
   if (ok && m->band_hi > m->band_lo) {
     // "HI" from 10:1 up, as on the SWR rows: an open or shorted port gives a huge or infinite SWR
-    char *p = m->swr_edge_lo < 9.995f ? dt_fmt_fixed(b1, m->swr_edge_lo, 2) : cat(b1, "HI");
+    char *p = m->swr_edge_lo < 9.995f ? dt_fmt_fixed(b1, m->swr_edge_lo, JDS_SWR_DEC) : cat(b1, "HI");
     p = cat(p, "  " MDOT "  ");
-    if (m->swr_edge_hi < 9.995f) dt_fmt_fixed(p, m->swr_edge_hi, 2); else cat(p, "HI");
+    if (m->swr_edge_hi < 9.995f) dt_fmt_fixed(p, m->swr_edge_hi, JDS_SWR_DEC); else cat(p, "HI");
     row(y, rh, "BAND EDGES", dt_strdup(b1), T->text);
   } else row(y, rh, "BAND EDGES", "-", T->text);
   y += rh;

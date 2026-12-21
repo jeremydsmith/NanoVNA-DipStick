@@ -880,6 +880,7 @@ static void dt_build_model(void) {
     dt_set_keys("MENU", DT_KEY_LEFT, DT_KEY_RIGHT, jds_zoom ? "WIDE" : "ZOOM");
     M.sb_tap = 1;
     { bool rough = dt_cal_ok() && (cal_frequency0 != frequency0 || cal_frequency1 != frequency1);   // between calibration points
+      M.rough = rough;
       M.axis = jds_zoom ? (rough ? "MHz " MDOT " BAND, ROUGH" : "MHz " MDOT " BAND")
                         : (rough ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE"); }
 #else
@@ -3311,6 +3312,9 @@ static void dt_key(int k) {
           if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
         dt_go(V_CAL_SETUP, sel);
       } else {                                      // SAVE, then show it in the list
+#ifdef JDS_CUT
+        jds_log_save();                            // JDS: a row in LOG/TRIM.CSV
+#endif
         int i = dt_saved_add();
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
       }

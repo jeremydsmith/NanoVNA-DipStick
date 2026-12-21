@@ -203,7 +203,20 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - The Antenna Check graph has a 3:1 line too: short orange dots, labelled
   "3:1", above the green 2:1 dashes. 76 bytes.
 
-Part A free now: 18,604 bytes. Fixed RAM: 24,960 of 32,768.
+### Trim log and precision (4.7, 4.4)
+
+- Every CUT / ADDED and every SAVE on Antenna Check adds a row to
+  `LOG/TRIM.CSV` on the card: date, time, band, setup, view, event, cut per
+  leg, dip MHz, SWR at dip, R, X, target MHz, which target (mode or typed),
+  SWR at target, calibration (own, rough or none). Opens in any spreadsheet.
+- The learned cut rate per band is kept in `LOG/RATES.BIN`, so "learned"
+  outlasts a power-off. Values read back are range-checked.
+- (R) SWR shows two decimals on the band's own calibration, one when ROUGH
+  (between calibration points). The dip itself was already curve-fitted by
+  DipStick (three points around the lowest), so that item needed no change.
+- Cost: 1,212 bytes.
+
+Part A free now: 17,392 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

@@ -103,6 +103,7 @@ typedef struct {
 #ifdef JDS_BAND_MARGIN
   const char *axis;
 #ifdef JDS_PAN
+  uint8_t rough;                    // JDS: between calibration points: SWR to one decimal
   uint8_t sb_tap;                   // JDS: the status bar's band and setup can be tapped (drawn yellow)
 #endif                 // JDS: the chart's unit line, with the view ("MHz . BAND")
   uint8_t zoom;                     // JDS: the BAND view is on
