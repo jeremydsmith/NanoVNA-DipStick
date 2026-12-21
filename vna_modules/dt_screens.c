@@ -2042,6 +2042,12 @@ static void build_keypad(const dt_model_t *m) {
   highlight(y, h, T->accent);
   const char *t = m->kp_text && *m->kp_text ? m->kp_text : NULL;
   dt_text(DT_W - 18, y + 10, &dt_font_title, t ? T->strong : T->muted, DT_RIGHT, t ? t : "0");
+#ifdef JDS_CUT
+  if (m->kp_err && m->kp_hint) {                   // JDS: the warning, and what to do about it under it
+    dt_text(18, y + h - 44, &dt_font_body, T->warn, DT_LEFT, m->kp_err);
+    dt_text(18, y + h - 22, &dt_font_small, T->muted, DT_LEFT, m->kp_hint);
+  } else
+#endif
   if (m->kp_err) dt_text(18, y + h - 24, &dt_font_body, T->warn, DT_LEFT, m->kp_err);
 #ifdef JDS_CUT
   else dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, m->kp_hint ? m->kp_hint : "Type it, then press kHz or MHz");

@@ -308,7 +308,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   the card (a byte after the rates in LOG/RATES.BIN) and used on the CUT
   line and in the summary. The log stays in cm.
 
-Part A free now: 12,412 bytes. Fixed RAM: 26,656 of 32,768. Fixed RAM: 24,960 of 32,768.
+- SAVE asks what was changed after every SAVE on the band but its first, even
+  when the earlier SAVE had no usable dip (the cut is then logged, not learned).
+- The amount is checked against the dip's move. If the dip went the wrong way
+  (up after ADDED, down after CUT), or more than 3x more or less than that amount
+  should move it, the keypad says so. Fix the number, enter 0 if nothing was
+  cut (a mounting change), or press the same key again to keep it (not learned).
+- Learned rates are blended, not replaced: half old and half new, a quarter if
+  the new one is far off. The first one is blended with the physics estimate.
+  A rate is only learned within 3x of the estimate (it was 5x).
+- The trim summary no longer has the "take a photo" line at the bottom.
+
+Part A free now: 11,512 bytes. Fixed RAM: 26,656 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

@@ -24,10 +24,10 @@ static freq_t dt_kp_value(uint32_t unit);
 
 static struct {
   uint8_t init;                          // the rates have been read from the card
-  int8_t sv_band;                        // the band of the last SAVE with a dip, or -1
+  int8_t sv_band;                        // the band of the last SAVE (dip or not), or -1
   uint8_t pending;                       // a cut entered since that SAVE: the next SAVE is its "after"
   float cut;                             // cm per leg since that SAVE: > 0 cut, < 0 added
-  freq_t sv_dip;                         // the dip at that SAVE: the "before"
+  freq_t sv_dip;                         // the dip at that SAVE: the "before" (0: none usable)
   float sv_sugg;                         // the cut suggested then: what SAVE offers next time
   float rate[32];                        // MHz per cm of one leg, by band; 0 not learned yet
 } K = {.sv_band = -1};
@@ -49,7 +49,7 @@ static float jds_rate_est(float mhz);
 static bool jds_rate_sane(int b, float r) {          // inside what a wire antenna on band b can do
   if (b < 0 || b >= 32 || b >= DT_BAND_COUNT) return false;
   float e = jds_rate_est((dt_bands[b].lo / 2 + dt_bands[b].hi / 2) / 1e6f);
-  return r > e * 0.2f && r < e * 5.0f;
+  return r > e / 3.0f && r < e * 3.0f;
 }
 // The card's rates, for the bands not learned since power-on (none, the first time). Mounts:
 // call it only where the card may be used (a cut, SAVE, the first look at a cut number).
@@ -170,10 +170,28 @@ static float jds_kp_cm(void) {
   if (v > (jds_in ? 787u : 2000u)) { U.kp_err = jds_in ? "Up to 78 inches" : "Up to 200 cm"; U.dirty = true; return -1; }
   return v / 10.0f * (jds_in ? 2.54f : 1.0f);
 }
+// The dip's move since the last SAVE against what was entered: 1 it went up (as a cut does)
+// though ADDED was entered, 2 down though CUT was, 3 the right way but over 3x more or less than
+// that amount should move it (a mis-typed amount), 0 fine (or too small to tell, or no "before")
+static uint8_t jds_ww, jds_ww_ok;                  // the warning shown; pressed again to keep it
+static int jds_wrong_way(float cut) {
+  if (cut == 0 || !jds_dip_usable() || K.sv_band != dt_band || !K.sv_dip) return 0;
+  float df = ((float)U.res.f_dip - (float)K.sv_dip) / 1e6f;
+  float step = sweep_points > 1 ? (float)(frequency1 - frequency0) / (sweep_points - 1) / 1e6f : 0;
+  if ((df < 0 ? -df : df) < 3 * step) return 0;
+  if (cut < 0 && df > 0) return 1;
+  if (cut > 0 && df < 0) return 2;
+  return jds_rate_sane(dt_band, df / cut) ? 0 : 3;
+}
+static const char *jds_ww_msg(int ww) {
+  return ww == 1 ? "Dip went UP, as a cut does" : ww == 2 ? "Dip went DOWN, as adding does"
+       : "Dip moved far more or less than that";
+}
+
 static void jds_kp_open(uint8_t target) {
   if (!K.init) jds_rates_read();                   // the unit, from the card
   strcpy(U.kp, "0");
-  U.kp_err = NULL; U.kp_target = target;
+  U.kp_err = NULL; U.kp_target = target; jds_ww = jds_ww_ok = 0;
   dt_go(V_KEYPAD, 0);
 }
 static void jds_units(void) { jds_in ^= 1; jds_rates_write(); U.dirty = true; }
@@ -200,7 +218,7 @@ static void jds_cut_enter(int dir) {
 // the last SAVE, this is its "after": the dip's move for it is learned. Then this SAVE is the
 // next cut's "before".
 static void jds_log_save(void) {
-  bool live = jds_dip_usable(), after = K.pending && K.sv_band == dt_band && live;
+  bool live = jds_dip_usable(), after = K.pending && K.sv_band == dt_band && K.sv_dip && live;
   float rate = 0, cut = after ? K.cut : 0;
   if (after) {
     float df = ((float)U.res.f_dip - (float)K.sv_dip) / 1e6f, r = df / K.cut;
@@ -208,15 +226,22 @@ static void jds_log_save(void) {
     // under 0.5 cm or three sweep steps the move is mostly noise; far off a wire antenna's: not learned
     if ((K.cut < 0 ? -K.cut : K.cut) >= 0.5f && (df < 0 ? -df : df) >= 3 * step && jds_rate_sane(dt_band, r)) {
       if (!K.init) jds_rates_read();
-      K.rate[dt_band] = rate = r;
+      // Blended with what was learned before, so one odd SAVE (a mis-typed cut, a bent leg)
+      // can't swing the next suggestion: half and half, a quarter if it is far from the rest
+      float o = K.rate[dt_band], w = 0.5f;
+      if (o <= 0) o = jds_rate_est((dt_bands[dt_band].lo / 2 + dt_bands[dt_band].hi / 2) / 1e6f);  // the first: against the estimate
+      if (o > 0 && (r > o * 1.5f || r < o / 1.5f)) w = 0.25f;
+      K.rate[dt_band] = o + w * (r - o);
+      rate = r;                                    // the log and summary show this SAVE's own
       jds_rates_write();
     }
   }
   jds_log("SAVE", cut, rate);
-  if (live) {
-    bool l;
-    K.sv_band = dt_band; K.sv_dip = U.res.f_dip; K.pending = 0; K.cut = 0;
-    K.sv_sugg = jds_cut_cm(U.res.f_dip, jds_check_target(), &l);
+  if (dt_band >= 0) {                              // every SAVE is the next one's "before"; with no
+    bool l;                                         // usable dip the cut is still asked and logged, not learned
+    K.sv_band = dt_band; K.pending = 0; K.cut = 0;
+    K.sv_dip = live ? U.res.f_dip : 0;
+    K.sv_sugg = live ? jds_cut_cm(U.res.f_dip, jds_check_target(), &l) : 0;
   }
 }
 
@@ -233,9 +258,17 @@ static void jds_save_finish(void) {
   dt_go(V_CHECK, 0);
 }
 static void jds_save(void) {
-  if (jds_dip_usable() && K.sv_band == dt_band && !K.pending) {
-    jds_kp_open(JDS_KP_SAVE);
-    return;
+  if (dt_band >= 0 && K.sv_band == dt_band) {      // asked after every SAVE but the band's first
+    if (!K.pending) { jds_kp_open(JDS_KP_SAVE); return; }
+    int ww = jds_wrong_way(K.cut);                 // entered while down, and the dip went the other way: ask
+    if (ww) {
+      jds_kp_open(JDS_KP_SAVE);
+      float c = JDS_U(K.cut < 0 ? -K.cut : K.cut);
+      *dt_fmt_fixed(U.kp, c, 1) = 0;
+      jds_ww = (uint8_t)ww; jds_ww_ok = 1;         // already said: the same key keeps it
+      U.kp_err = jds_ww_msg(ww);
+      return;
+    }
   }
   jds_save_finish();
 }
@@ -243,7 +276,15 @@ static void jds_save_key(int k) {                  // the asking keypad: 1 UNITS
   if (k == 1) { jds_units(); return; }
   float cm = jds_kp_cm();
   if (cm < 0) return;
-  K.cut = (k == 3 ? 1 : -1) * cm; K.pending = cm > 0;
+  float cut = (k == 3 ? 1 : -1) * cm;
+  int ww = jds_wrong_way(cut);
+  if (ww && !(jds_ww_ok && jds_ww == ww)) {        // first time: say so; the same key again keeps it
+    jds_ww = (uint8_t)ww; jds_ww_ok = 1;
+    U.kp_err = jds_ww_msg(ww);
+    U.dirty = true;
+    return;
+  }
+  K.cut = cut; K.pending = cm > 0;                 // kept against the dip: not learned (the rate is negative)
   jds_save_finish();
 }
 
@@ -326,7 +367,6 @@ static void jds_sum_model(void) {
     jds_end(l);
   }
   if (!rows) { l = jds_begin(); jds_put("None yet: SAVE, cut, enter it, SAVE"); jds_end(l); }
-  l = jds_begin(); jds_put("#"); jds_put(dt_bands[b].name); jds_put(" DipStick K1KFX, take a photo"); jds_end(l);
   dt_set_keys("BACK", "SAVED", NULL, NULL);       // BACK: the curve (Antenna Check); SAVED: the list
 }
 

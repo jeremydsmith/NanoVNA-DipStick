@@ -1478,7 +1478,10 @@ static void dt_build_model(void) {
 #ifdef JDS_CUT
     if (U.kp_target == JDS_KP_CUT || U.kp_target == JDS_KP_SAVE) {   // JDS: what was cut (or SAVE asking it)
       M.title = "AMOUNT CHANGED";
-      M.kp_hint = jds_in ? "Inches, each leg, since the last SAVE. 0 if none" : "cm, each leg, since the last SAVE. 0 if none";
+      M.kp_hint = jds_ww == 1 ? "CUT if so. 0 if not cut (moved it?). ADDED again: keep"
+                : jds_ww == 2 ? "ADDED if so. 0 if not changed. CUT again: keep"
+                : jds_ww == 3 ? "Check the amount. Same key again: keep (not learned)"
+                : jds_in ? "Inches, each leg, since the last SAVE. 0 if none" : "cm, each leg, since the last SAVE. 0 if none";
       dt_set_keys("BACK", "UNITS", "ADDED", "CUT");   // CUT is the main key (and the jog push)
       break;
     }
