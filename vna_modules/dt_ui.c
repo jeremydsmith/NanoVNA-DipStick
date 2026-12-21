@@ -913,6 +913,11 @@ static void dt_build_model(void) {
 #endif
     M.zoom = jds_zoom;
 #ifdef JDS_CUT
+    if (jds_saved_no) {                            // JDS: just saved: say so where the eye is
+      static char sv[20];
+      char *p = dt_cat(sv, "SAVED #"); *dt_fmt_uint(p, jds_saved_no) = 0;
+      M.axis = sv;
+    }
     M.cut_state = K.sv_band == dt_band && dt_band >= 0 ? (K.pending ? 2 : 1) : 0;   // JDS: where the trim flow is
     M.cut_entered = K.cut;
 #endif
@@ -1477,6 +1482,12 @@ static void dt_build_model(void) {
       dt_set_keys("BACK", "ADDED", "CUT", NULL);     // CUT is the main key (and the jog push)
       break;
     }
+    if (U.kp_target == JDS_KP_SAVE) {              // JDS: SAVE asks what was cut since the last one
+      M.title = "SAVE: WHAT DID YOU CUT";
+      M.kp_hint = "Each leg, since the last SAVE. NONE if nothing";
+      dt_set_keys("BACK", "NONE", "ADDED", "CUT");
+      break;
+    }
 #endif
 #ifdef DT_CUSTOM_RANGE
     if (U.kp_target >= 2) {                        // Custom range: its start or its end
@@ -1538,8 +1549,8 @@ static void dt_build_model(void) {
 #ifdef JDS_CUT
     // JDS: SUMMARY, the trim summary of the band in use, one screen for a photo
     M.key_wide_last = 0;
-    if (n) dt_set_keys("MENU", U.del_armed ? "CONFIRM" : "DELETE", "COMPARE", "SUMMARY");
-    else   dt_set_keys("MENU", "SUMMARY", NULL, NULL);
+    if (n) dt_set_keys("BACK", U.del_armed ? "CONFIRM" : "DELETE", "COMPARE", "SUMMARY");   // BACK: the curve
+    else   dt_set_keys("BACK", "SUMMARY", NULL, NULL);
 #else
     if (n) dt_set_keys("MENU", U.del_armed ? "CONFIRM" : "DELETE", "COMPARE", NULL);
     else   dt_set_keys("MENU", NULL, NULL, NULL);
@@ -2687,15 +2698,19 @@ static void dt_back(void) {
     case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_back(); break;   // JDS
 #endif
 #ifdef JDS_CUT
-    case V_JDS_SUM:   dt_go(V_SAVED, 0); break;     // JDS
+    case V_JDS_SUM:   if (dt_band >= 0) dt_open_check(); else dt_go(V_SAVED, 0); break;   // JDS: the curve
 #endif
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
+#ifdef JDS_CUT
+    case V_SAVED:     if (dt_band >= 0) dt_open_check(); else dt_go(V_MENU, M_SAVED); break;   // JDS: back to the curve
+#else
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
+#endif
     case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
     case V_KEYPAD:
 #ifdef JDS_CUT
-      if (U.kp_target == JDS_KP_CUT) { dt_go(V_CHECK, 0); break; }   // JDS
+      if (U.kp_target == JDS_KP_CUT || U.kp_target == JDS_KP_SAVE) { dt_go(V_CHECK, 0); break; }   // JDS (no SAVE)
 #endif
 #ifdef DT_CUSTOM_RANGE
       if (U.kp_target >= 2) { dt_go(V_CUSTOM, U.kp_target - 2); break; }
@@ -3238,6 +3253,7 @@ static void dt_select(void) {
   case V_KEYPAD:
 #ifdef JDS_CUT
     if (U.kp_target == JDS_KP_CUT) { jds_cut_enter(1); break; }   // JDS: jog push: CUT
+    if (U.kp_target == JDS_KP_SAVE) { jds_save_key(3); break; }   // JDS
 #endif
     dt_kp_enter(1000000); break;                   // jog push: MHz
 #ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
@@ -3333,6 +3349,9 @@ static void dt_move(int dir) {
 
 // Soft key k pressed on the current view
 static void dt_key(int k) {
+#ifdef JDS_CUT
+  jds_saved_no = 0;                                // JDS: "SAVED #n" until the next key
+#endif
   switch (U.view) {
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
     if (k == 0) dt_go(V_MENU, M_CHECK);
@@ -3362,7 +3381,8 @@ static void dt_key(int k) {
         dt_go(V_CAL_SETUP, sel);
       } else {                                      // SAVE, then show it in the list
 #ifdef JDS_CUT
-        jds_log_save();                            // JDS: a row in LOG/TRIM.CSV
+        jds_save();                                // JDS: asks what was cut, saves, stays on the curve
+        break;
 #endif
         int i = dt_saved_add();
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
@@ -3373,7 +3393,10 @@ static void dt_key(int k) {
   case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_key(k); break;   // JDS
 #endif
 #ifdef JDS_CUT
-  case V_JDS_SUM: if (k == 0) dt_go(V_SAVED, 0); break;   // JDS: BACK
+  case V_JDS_SUM:                                 // JDS: BACK to the curve, SAVED to the list
+    if (k == 0) { if (dt_band >= 0) dt_open_check(); else dt_go(V_SAVED, 0); }
+    if (k == 1) dt_go(V_SAVED, 0);
+    break;
 #endif
   case V_MULTI:
     if (U.multi_busy) break;
@@ -3508,6 +3531,7 @@ static void dt_key(int k) {
       if (k == 1) jds_cut_enter(-1);
       if (k == 2) jds_cut_enter(1);
     }
+    else if (U.kp_target == JDS_KP_SAVE) jds_save_key(k);   // JDS: BACK, NONE, ADDED, CUT
 #endif
 #ifdef DT_CUSTOM_RANGE
     else if (U.kp_target >= 2) {                   // Custom range: BACK, kHz, MHz
@@ -3582,6 +3606,9 @@ static void dt_help_open(void) {
 }
 
 static void dt_touch(int lx, int ly) {
+#ifdef JDS_CUT
+  jds_saved_no = 0;                                // JDS: or tap
+#endif
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);
 #ifdef JDS_PAN

@@ -17,6 +17,7 @@
 #ifdef JDS_CUT
 
 #define JDS_KP_CUT 0xC0                  // U.kp_target: the keypad is typing a cut
+#define JDS_KP_SAVE 0xC1                 // U.kp_target: SAVE is asking what was cut since the last SAVE
 #define JDS_LEG_K  7130.0f               // a half-wave dipole's leg: about 7130 / MHz cm
 
 static freq_t dt_kp_value(uint32_t unit);
@@ -27,6 +28,7 @@ static struct {
   uint8_t pending;                       // a cut entered since that SAVE: the next SAVE is its "after"
   float cut;                             // cm per leg since that SAVE: > 0 cut, < 0 added
   freq_t sv_dip;                         // the dip at that SAVE: the "before"
+  float sv_sugg;                         // the cut suggested then: what SAVE offers next time
   float rate[32];                        // MHz per cm of one leg, by band; 0 not learned yet
 } K = {.sv_band = -1};
 
@@ -194,7 +196,41 @@ static void jds_log_save(void) {
     }
   }
   jds_log("SAVE", cut, rate);
-  if (live) { K.sv_band = dt_band; K.sv_dip = U.res.f_dip; K.pending = 0; K.cut = 0; }
+  if (live) {
+    bool l;
+    K.sv_band = dt_band; K.sv_dip = U.res.f_dip; K.pending = 0; K.cut = 0;
+    K.sv_sugg = jds_cut_cm(U.res.f_dip, jds_check_target(), &l);
+  }
+}
+
+// SAVE on Antenna Check. After an earlier SAVE on the band, with no cut entered since, it
+// asks first: what was cut since then (NONE if nothing). Then it saves and stays on the
+// curve, the chart's unit line saying "SAVED #n" until the next key or tap.
+static uint16_t jds_saved_no;
+static int dt_saved_add(void);
+static void jds_save_finish(void) {
+  jds_log_save();
+  int i = dt_saved_add();
+  jds_saved_no = i >= 0 ? DT_SAVED_AREA[i].seq : 0;
+  U.del_armed = 0;
+  dt_go(V_CHECK, 0);
+}
+static void jds_save(void) {
+  if (jds_dip_usable() && K.sv_band == dt_band && !K.pending) {
+    float c = K.sv_sugg < 0 ? -K.sv_sugg : K.sv_sugg;
+    dt_fmt_fixed(U.kp, c > 999 ? 999 : c, 1);       // offered: the cut suggested at the last SAVE
+    U.kp_err = NULL; U.kp_target = JDS_KP_SAVE;
+    dt_go(V_KEYPAD, 0);
+    return;
+  }
+  jds_save_finish();
+}
+static void jds_save_key(int k) {                  // the asking keypad: 1 NONE, 2 ADDED, 3 CUT
+  if (k == 1) { K.pending = 0; K.cut = 0; jds_save_finish(); return; }
+  freq_t mm = dt_kp_value(10);
+  if (!mm || mm > 2000) { U.kp_err = "From 0.1 to 200 cm, or NONE"; U.dirty = true; return; }
+  K.cut = (k == 3 ? 1 : -1) * (mm / 10.0f); K.pending = 1;
+  jds_save_finish();
 }
 
 //------------------------------------------------------------------------------
@@ -220,7 +256,7 @@ static void jds_sum_model(void) {
   jds_sp = jds_sb; jds_sb[0] = 0;
   const char *l;
   int b = dt_band;
-  if (b < 0) { jds_line("No band chosen."); dt_set_keys("BACK", NULL, NULL, NULL); return; }
+  if (b < 0) { jds_line("No band chosen."); dt_set_keys("BACK", "SAVED", NULL, NULL); return; }
   freq_t tg = jds_check_target();
   bool rough = !dt_cal_ok() || cal_frequency0 != frequency0 || cal_frequency1 != frequency1;
 
@@ -276,7 +312,7 @@ static void jds_sum_model(void) {
   }
   if (!rows) { l = jds_begin(); jds_put("None yet: SAVE, cut, enter it, SAVE"); jds_end(l); }
   l = jds_begin(); jds_put("#"); jds_put(dt_bands[b].name); jds_put(" DipStick K1KFX, take a photo"); jds_end(l);
-  dt_set_keys("BACK", NULL, NULL, NULL);
+  dt_set_keys("BACK", "SAVED", NULL, NULL);       // BACK: the curve (Antenna Check); SAVED: the list
 }
 
 #endif // JDS_CUT

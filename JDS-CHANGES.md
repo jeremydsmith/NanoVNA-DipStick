@@ -291,7 +291,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   SWR at dip and at target, kHz/cm learned. A cut entered but not yet saved
   shows above it.
 
-Part A free now: 13,432 bytes. Fixed RAM: 26,632 of 32,768. Fixed RAM: 24,960 of 32,768.
+- SAVE asks: after an earlier SAVE on the band with no cut entered since,
+  SAVE opens "SAVE: WHAT DID YOU CUT" (offering the cut it suggested last
+  time), with NONE, ADDED and CUT. BACK cancels the SAVE. Entering the cut
+  on the CUT line while the antenna is down still works, and then SAVE
+  doesn't ask.
+- SAVE stays on the curve: the chart's unit line says "SAVED #n" until the
+  next key or tap (it used to jump to Saved Results).
+- Saved Results' MENU key is BACK, to the curve (to the main menu with no
+  band yet). The trim summary's keys are BACK (the curve) and SAVED (the
+  list).
+
+Part A free now: 12,896 bytes. Fixed RAM: 26,648 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
