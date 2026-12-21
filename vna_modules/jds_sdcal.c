@@ -410,6 +410,29 @@ static void jds_zoom_toggle(void) {
   U.have = false; U.dirty = true;
 }
 
+#ifdef JDS_PAN
+// < / > on Antenna Check: slide the sweep a quarter of its width, and only as far as the
+// calibration in use reaches (outside it the readings would not be corrected). A BAND view's
+// own calibration ends at the view, so a slide out of it goes on with the band's WIDE one.
+static void jds_pan(int dir) {
+  freq_t span = frequency1 - frequency0, step = span / 4;
+  freq_t lo = dir < 0 ? (frequency0 > step ? frequency0 - step : 0) : frequency0 + step;
+  if (dt_cal_ok() && jds_zoom && JDS_ON && dt_band >= 0 && (lo < cal_frequency0 || lo + span > cal_frequency1)) {
+    jds_zoom = 0;
+    bool w = jds_band_load(dt_band) >= 0;
+    jds_zoom = 1;
+    if (!w) jds_band_load(dt_band);                // no WIDE file: stay on the BAND one
+  }
+  if (dt_cal_ok()) {
+    if (lo < cal_frequency0) lo = cal_frequency0;
+    if (lo + span > cal_frequency1) lo = cal_frequency1 - span;
+  }
+  set_sweep_frequency(ST_START, lo);
+  set_sweep_frequency(ST_STOP, lo + span);
+  U.have = false; U.dirty = true;
+}
+#endif
+
 // CAL on Antenna Check with a setup in use: the batch list, with this band's group ticked
 static void jds_batch_open_band(int b) {
   int row = 1;

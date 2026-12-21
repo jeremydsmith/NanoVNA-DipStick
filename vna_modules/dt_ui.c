@@ -875,13 +875,24 @@ static void dt_build_model(void) {
 #endif
 #ifdef JDS_BAND_MARGIN
     // JDS: SETUP, BAND, and ZOOM (BAND view) or WIDE (back out); the band steps through BAND
+#ifdef JDS_PAN
+    // JDS: < > slide the sweep; the setup and the band are tapped in the status bar
+    dt_set_keys("MENU", DT_KEY_LEFT, DT_KEY_RIGHT, jds_zoom ? "WIDE" : "ZOOM");
+    { bool rough = dt_cal_ok() && (cal_frequency0 != frequency0 || cal_frequency1 != frequency1);   // between calibration points
+      M.axis = jds_zoom ? (rough ? "MHz " MDOT " BAND, ROUGH" : "MHz " MDOT " BAND")
+                        : (rough ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE"); }
+#else
     dt_set_keys("MENU", JDS_ON ? "SETUP" : DT_KEY_DOWN, ref ? "CLEAR" : "BAND", jds_zoom ? "WIDE" : "ZOOM");
-    M.zoom = jds_zoom;
     M.axis = jds_zoom ? "MHz " MDOT " BAND" : JDS_ON && dt_band >= 0 && jds_hf(dt_band) ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE";
+#endif
+    M.zoom = jds_zoom;
 #else
     dt_set_keys("MENU", DT_KEY_DOWN, ref ? "CLEAR" : "BAND", DT_KEY_UP);
 #endif
     M.keys[4] = M.uncal ? "CAL" : "SAVE";
+#ifdef JDS_PAN
+    if (ref) M.keys[4] = "CLEAR";                  // JDS: comparing: the saved curve off again
+#endif
     if (ref) {
       static char title[16], lbl[24];          // "COMPARE #65535"
       strcpy(title, "COMPARE #"); dt_fmt_uint(title + 9, ref->seq);
@@ -3274,7 +3285,11 @@ static void dt_key(int k) {
   switch (U.view) {
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
     if (k == 0) dt_go(V_MENU, M_CHECK);
-#ifdef JDS_BAND_MARGIN
+#if defined(JDS_PAN)
+    if (k == 1 || k == 2) { jds_pan(k == 1 ? -1 : 1); break; }   // JDS: < >
+    if (k == 3) { jds_zoom_toggle(); break; }                 // JDS: ZOOM / WIDE
+    if (k == 4 && U.cmp_seq) { U.cmp_seq = 0; U.dirty = true; break; }   // JDS: CLEAR
+#elif defined(JDS_BAND_MARGIN)
     if (k == 1) { if (JDS_ON) jds_setup_from_check(); else dt_band_step(-1); }   // JDS: SETUP
     if (k == 3) jds_zoom_toggle();                                            // JDS: ZOOM / WIDE
 #else
@@ -3509,6 +3524,12 @@ static void dt_help_open(void) {
 static void dt_touch(int lx, int ly) {
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);
+#ifdef JDS_PAN
+  if (U.view == V_CHECK && y < DT_STATUS_H) {      // JDS: tap the setup, or the band, in the status bar
+    if (x >= dt_sb_cal[0] && x < dt_sb_cal[1])   { jds_setup_from_check(); return; }
+    if (x >= dt_sb_band[0] && x < dt_sb_band[1]) { dt_go(V_GROUPS, 0); return; }
+  }
+#endif
   if (y < DT_STATUS_H && x < DT_W / 2) { dt_help_open(); return; }   // tap the title: help
   if (y >= DT_KEYS_Y) {
     dt_build_model();                              // key layout for this view

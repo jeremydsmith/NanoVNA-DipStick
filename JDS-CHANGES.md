@@ -183,7 +183,19 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   HIGH above.
 - Cost: 1,204 bytes of part A, 152 bytes of RAM.
 
-Part A free now: 19,144 bytes. Fixed RAM: 24,952 of 32,768.
+### Pan arrows (4.6)
+
+- `JDS_PAN`: Antenna Check keys are now < > ZOOM SAVE MENU, the arrows narrow
+  (46 px). Each press slides the sweep a quarter of its width, only as far as
+  the calibration in use reaches. In the BAND view, sliding past the band's
+  own calibration loads the band's WIDE one (HF-W.cal on HF); the label then
+  reads "BAND, ROUGH". "ROUGH" now means "between calibration points",
+  whichever view.
+- Tap the setup name in the status bar for the setup list, the band for the
+  band list. While comparing with a saved result, SAVE reads CLEAR.
+- Cost: 428 bytes.
+
+Part A free now: 18,716 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

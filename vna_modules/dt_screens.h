@@ -295,6 +295,11 @@ char dt_kp_key_at(int x, int y);
 int dt_vf_key_at(int x, int y);
 #define DT_KEY_DOWN   "\x01"
 #define DT_KEY_UP     "\x02"
+#ifdef JDS_PAN
+#define DT_KEY_LEFT   "\x03"                         // JDS: pan keys, drawn as triangles, narrow
+#define DT_KEY_RIGHT  "\x04"
+extern int16_t dt_sb_band[2], dt_sb_cal[2];         // JDS: the status bar's band and setup cells, x from / to
+#endif
 #define DT_LIST_ROW_H (DT_SMALL ? 30 : 38)
 // Which soft key a touch at x falls on (0..3), given the model's key layout
 // Star rating for a band's best SWR: 5 at 1.2 or lower, 4 to 1.5, 3 to 2.0,

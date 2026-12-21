@@ -131,12 +131,18 @@ static void status_bar(const dt_model_t *m) {
 #endif
     w = dt_text_width(&dt_font_small, s) + 12;
     r -= w;
+#ifdef JDS_PAN
+    dt_sb_cal[0] = (int16_t)r; dt_sb_cal[1] = (int16_t)(r + w);
+#endif
     dt_text(r + 6, 5, &dt_font_small, m->cal == 1 ? T->text : T->warn, DT_LEFT, s);
     dt_vline(r, 0, h, 1, T->border);
   }
   if (m->band) {
     w = dt_text_width(&dt_font_small, m->band) + 12;
     r -= w;
+#ifdef JDS_PAN
+    dt_sb_band[0] = (int16_t)r; dt_sb_band[1] = (int16_t)(r + w);
+#endif
     dt_text(r + 6, 5, &dt_font_small, T->text, DT_LEFT, m->band);
     dt_vline(r, 0, h, 1, T->border);
   }
@@ -145,6 +151,10 @@ static void status_bar(const dt_model_t *m) {
 
 static void tri_down(int cx, int cy, int s, dt_color_t c);
 static void tri_up(int cx, int cy, int s, dt_color_t c);
+#ifdef JDS_PAN
+static void tri_side(int cx, int cy, int s, int dir, dt_color_t c);
+int16_t dt_sb_band[2], dt_sb_cal[2];
+#endif
 
 static int key_count(const dt_model_t *m) {
   int n = 0;
@@ -161,6 +171,14 @@ static int key_index(int n, int pos) { return n > 1 ? (pos + 1) % n : pos; }   /
 // 4": every key an equal share, the main action twice that (kept as upstream has it)
 static void key_geometry(const dt_model_t *m, int pos, int *x, int *w) {
   int n = key_count(m);
+#ifdef JDS_PAN
+  if (n == 5 && m->keys[key_index(n, 0)][0] == DT_KEY_LEFT[0]) {   // JDS: two narrow arrows, three wide keys
+    const int a = 46, u3 = (DT_W - 2 * a) / 3;
+    if (pos < 2) { *x = pos * a; *w = a; }
+    else { *x = 2 * a + (pos - 2) * u3; *w = pos == n - 1 ? DT_W - *x : u3; }
+    return;
+  }
+#endif
   int wide = (m->key_wide_last && n > 1) ? n - 2 : -1;   // the main action takes double width
   int units = n + (wide >= 0 ? 1 : 0);
   int u = DT_W / (units ? units : 1);
@@ -233,6 +251,10 @@ static void soft_keys(const dt_model_t *m) {
     dt_color_t c = main ? T->on_accent : T->accent_text;
     if (m->keys[k][0] == DT_KEY_DOWN[0])    tri_down(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
     else if (m->keys[k][0] == DT_KEY_UP[0]) tri_up(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
+#ifdef JDS_PAN
+    else if (m->keys[k][0] == DT_KEY_LEFT[0])  tri_side(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, -1, c);
+    else if (m->keys[k][0] == DT_KEY_RIGHT[0]) tri_side(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, 1, c);
+#endif
     else dt_text(x + w / 2, DT_KEYS_Y + 11 + (DT_KEYS_H - 36) / 2, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
   }
 }
@@ -323,6 +345,12 @@ static void tri_down(int cx, int cy, int s, dt_color_t c) {
   int16_t p[6] = {cx - s, cy - s / 2, cx + s, cy - s / 2, cx, cy + s - s / 4};
   dt_poly(p, 3, c);
 }
+#ifdef JDS_PAN
+static void tri_side(int cx, int cy, int s, int dir, dt_color_t c) {   // JDS: pointing left (-1) or right (1)
+  int16_t p[6] = {cx - dir * s / 2, cy - s, cx - dir * s / 2, cy + s, cx + dir * (s - s / 4), cy};
+  dt_poly(p, 3, c);
+}
+#endif
 static void tri_up(int cx, int cy, int s, dt_color_t c) {
   int16_t p[6] = {cx - s, cy + s / 2, cx + s, cy + s / 2, cx, cy - s + s / 4};
   dt_poly(p, 3, c);

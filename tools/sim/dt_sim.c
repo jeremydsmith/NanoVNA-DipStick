@@ -489,6 +489,9 @@ static void check_key_labels(void) {
   for (int i = 0; i < 5 && M.keys[i]; i++) {
     const char *s = M.keys[i];
     if (s[0] == DT_KEY_DOWN[0] || s[0] == DT_KEY_UP[0]) continue;      // drawn as triangles
+#ifdef JDS_PAN
+    if (s[0] == DT_KEY_LEFT[0] || s[0] == DT_KEY_RIGHT[0]) continue;   // JDS: the pan keys, triangles too
+#endif
     for (const unsigned char *c = (const unsigned char *)s; *c; c++) {
       if (*c >= dt_font_bodyb.first && *c <= dt_font_bodyb.last && dt_font_bodyb.g[*c - dt_font_bodyb.first].adv) continue;
       int seen = 0;

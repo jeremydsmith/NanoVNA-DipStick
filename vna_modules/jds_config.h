@@ -11,6 +11,7 @@
 #define JDS_TRIM_HELP         // the help pages (and the "?" on titles)
 #define JDS_TRIM_STARS        // the SWR stars (Choke Check keeps its rating squares)
 #define JDS_TRIM_QR           // the QR codes on the About screen
+#define JDS_PAN               // Antenna Check: < > slide the sweep; setup and band tapped in the status bar
 #define JDS_CUT               // Antenna Check: CUT / ADD cm per leg, learned from the last cut
 #define JDS_REF50             // 50 ohm reference always; no Reference row in Settings
 #define JDS_US_ONLY           // ITU Region 2 (US band plan) always; no ITU row in Settings
