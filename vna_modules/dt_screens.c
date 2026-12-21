@@ -596,7 +596,17 @@ static void build_check(const dt_model_t *m) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+#ifdef JDS_TARGETS
+      {                                            // JDS: name the target: "below SSB 28.300" (BAND: "below target 28.300")
+        char *q = cat(b2, dir < 0 ? "below " : "above ");
+        q = cat(q, m->mode && strcmp(m->mode, "BAND") ? m->mode : "target");
+        *q++ = ' ';
+        dt_fmt_fixed(q, m->target / 1e6f, m->target >= 100000000u ? 2 : 3);
+        dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+      }
+#else
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
+#endif
     }
 #endif
   } else if (ok) {

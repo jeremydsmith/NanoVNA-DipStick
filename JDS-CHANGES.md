@@ -80,8 +80,12 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 
 - `JDS_TRIM_BW`: the row is left out (`dt_screens.c`); BAND EDGES stays.
   Freed 100 bytes.
+  The TARGET and MODE tap areas move up a row with it (`dt_screens.h`).
+- With `JDS_TARGETS`, the line beside SHORTEN / LENGTHEN names the target it
+  is measured from: "dip is 561 kHz / below SSB 28.650" (BAND: "below target
+  28.300"). It follows MODE, as the target does.
 
-Part A free now: 20,744 bytes. Fixed RAM: 24,768 of 32,768.
+Part A free now: 20,644 bytes. Fixed RAM: 24,768 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

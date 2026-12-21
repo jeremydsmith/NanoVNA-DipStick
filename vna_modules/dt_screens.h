@@ -240,7 +240,11 @@ int dt_help_pages(const char *note);   // pages the help text takes (the help sc
 #if DT_SMALL                                              // BAND EDGES is dropped: TARGET is row 4
 #define DT_CHECK_TARGET_Y (DT_STATUS_H + DT_HERO_H + 3 * DT_CHECK_ROW_H)
 #else
+#ifdef JDS_TRIM_BW
+#define DT_CHECK_TARGET_Y (DT_STATUS_H + 100 + 3 * DT_CHECK_ROW_H)   // JDS: one row up, no 2:1 WIDTH
+#else
 #define DT_CHECK_TARGET_Y (DT_STATUS_H + 100 + 4 * DT_CHECK_ROW_H)   // the TARGET row
+#endif
 #endif
 #define DT_CHECK_MODE_H   24                              // indented MODE sub-row under TARGET
 #define DT_CHECK_MODE_Y   (DT_CHECK_TARGET_Y + DT_CHECK_ROW_H)
