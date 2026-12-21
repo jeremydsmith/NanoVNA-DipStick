@@ -166,7 +166,24 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   legs in parallel, 20m 14.05 MHz R 38, 15m 21.45 R 80, 10m 28.95 R 112, and
   a coupling bump near 24.6 MHz (SWR about 4). C / X trim the whole fan.
 
-Part A free now: 20,348 bytes. Fixed RAM: 24,800 of 32,768.
+### Cut calculator (4.5)
+
+- `JDS_CUT`, `vna_modules/jds_cut.c`: the trim line says "CUT 3.7 cm" or
+  "ADD 1.2 cm" (each leg) in place of "SHORTEN 0.8%", with "each leg,
+  estimate" or "each leg, learned" under the kHz lines.
+- Estimate: a leg is about 7130 / MHz cm and frequency goes as 1 / length.
+- Learned: tap the CUT line, the keypad opens with the suggestion in it;
+  type what you cut (or added) and press CUT (or ADDED). The sweeps after it
+  measure how far the dip moved for that much, and the next suggestion uses
+  that rate. Kept per band in RAM until power-off; a rate under a fifth or
+  over five times the estimate (the antenna still down) is not used.
+- Simulator, 10m dipole at 28.087 MHz, target 28.850: estimate 6.7 cm (exact
+  6.64); after a 3 cm cut, learned 3.7 cm (exact 3.64).
+- BEST SWR is coloured as the big SWR is rated: GOOD under 1.5, OK under 2,
+  HIGH above.
+- Cost: 1,204 bytes of part A, 152 bytes of RAM.
+
+Part A free now: 19,144 bytes. Fixed RAM: 24,952 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

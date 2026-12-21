@@ -151,10 +151,12 @@ enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_GEN, S_BACKU
 // ITU region code: FLAGS 0x04 = bit 0, BAND 0x80 = bit 1.
 //   0 = Region 2 (virgin), 1 = Region 2 (0x04 alone is the old Classic Mode flag,
 //   so units upgraded from DT-0.4/0.5 stay on Region 2), 2 = Region 1, 3 = Region 3
+#ifndef JDS_US_ONLY                                // JDS: the region is not read back
 static int dt_itu_load(void) {
   int c = ((DT_CFG_FLAGS & DT_FLAG_ITU0) ? 1 : 0) | ((DT_CFG_BAND & DT_BAND_ITU1) ? 2 : 0);
   return c == 2 ? DT_ITU_R1 : c == 3 ? DT_ITU_R3 : DT_ITU_R2;
 }
+#endif
 static void dt_itu_store(int r) {
   DT_CFG_FLAGS &= (uint8_t)~DT_FLAG_ITU0;
   DT_CFG_BAND &= (uint8_t)~DT_BAND_ITU1;
@@ -764,6 +766,7 @@ static void __attribute__((noinline)) dt_res_find(int k) {
 }
 #endif
 #include "jds_sdcal.c"   // JDS: SD calibrations by setup, BATCH CALIBRATE
+#include "jds_cut.c"     // JDS: the cut calculator on Antenna Check
 
 static void dt_build_model(void) {
   memset(&M, 0, sizeof M);
@@ -897,6 +900,10 @@ static void dt_build_model(void) {
     if (U.have) {
       M.flags = U.res.flags; M.swr = U.res.swr; M.r = U.res.r; M.x = U.res.x;
       M.f_dip = U.res.f_dip; M.bw = U.res.bw_hi - U.res.bw_lo;
+#ifdef JDS_CUT
+      jds_cut_learn();                             // JDS: what the last cut did
+      if (jds_dip_usable()) { bool l; M.cut_cm = jds_cut_cm(U.res.f_dip, M.target, &l); M.cut_learned = l; }
+#endif
       dt_at_freq(M.target, &M.t_swr, &M.t_r, &M.t_x);
       // Stars rate the SWR at the target: that's where you'll operate
       if ((U.res.flags & DTM_VALID) && !(U.res.flags & DTM_OPEN) && !M.uncal && M.cal != 2) M.stars = dt_stars(M.t_swr);   // no stars for rough readings (none or a starter)
@@ -1420,6 +1427,14 @@ static void dt_build_model(void) {
     M.kp_err = U.kp_err;
     if (U.kp_target) dt_set_keys("BACK", "RESET", "kHz", "MHz");      // RESET: the target back to the MODE's frequency
     else             dt_set_keys("BACK", "kHz", "MHz", NULL);
+#ifdef JDS_CUT
+    if (U.kp_target == JDS_KP_CUT) {               // JDS: the cut, in cm on each leg
+      M.title = "CUT, CM PER LEG";
+      M.kp_hint = "What you cut off (or added to) each leg";
+      dt_set_keys("BACK", "ADDED", "CUT", NULL);     // CUT is the main key (and the jog push)
+      break;
+    }
+#endif
 #ifdef DT_CUSTOM_RANGE
     if (U.kp_target >= 2) {                        // Custom range: its start or its end
       M.title = U.kp_target == 2 ? "ENTER START" : "ENTER END";
@@ -2621,6 +2636,9 @@ static void dt_back(void) {
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
     case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
     case V_KEYPAD:
+#ifdef JDS_CUT
+      if (U.kp_target == JDS_KP_CUT) { dt_go(V_CHECK, 0); break; }   // JDS
+#endif
 #ifdef DT_CUSTOM_RANGE
       if (U.kp_target >= 2) { dt_go(V_CUSTOM, U.kp_target - 2); break; }
 #endif
@@ -3155,7 +3173,11 @@ static void dt_select(void) {
     else dt_cable_measure();
     break;
 #endif // JDS: JDS_TRIM_CABLE
-  case V_KEYPAD: dt_kp_enter(1000000); break;      // jog push: MHz
+  case V_KEYPAD:
+#ifdef JDS_CUT
+    if (U.kp_target == JDS_KP_CUT) { jds_cut_enter(1); break; }   // JDS: jog push: CUT
+#endif
+    dt_kp_enter(1000000); break;                   // jog push: MHz
 #ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_COAXT:                                    // jog push: the main key
     if (U.cx_busy) break;
@@ -3406,6 +3428,12 @@ static void dt_key(int k) {
 #endif // JDS: JDS_TRIM_CABLE
   case V_KEYPAD:
     if (k == 0) dt_back();
+#ifdef JDS_CUT
+    else if (U.kp_target == JDS_KP_CUT) {          // JDS: BACK, ADDED, CUT
+      if (k == 1) jds_cut_enter(-1);
+      if (k == 2) jds_cut_enter(1);
+    }
+#endif
 #ifdef DT_CUSTOM_RANGE
     else if (U.kp_target >= 2) {                   // Custom range: BACK, kHz, MHz
       if (k == 1) dt_kp_enter(1000);
@@ -3535,6 +3563,12 @@ static void dt_touch(int lx, int ly) {
     dt_mode_cycle(1);
     U.dirty = true;
   }
+#ifdef JDS_CUT
+  if (U.view == V_CHECK && y >= DT_CHECK_MODE_Y + DT_CHECK_MODE_H && y < DT_CHECK_MODE_Y + DT_CHECK_MODE_H + 41) {
+    jds_cut_open();                                // JDS: tap CUT: say what was cut
+    return;
+  }
+#endif
   if (U.view == V_TUNE && y < DT_STATUS_H + 100) dt_go(V_MENU, M_TUNE);
   if (U.view == V_TUNE && y >= DT_STATUS_H + 100 && y < DT_STATUS_H + 100 + DT_CHECK_ROW_H) {   // tap FREQUENCY: type it
     dt_kp_open();

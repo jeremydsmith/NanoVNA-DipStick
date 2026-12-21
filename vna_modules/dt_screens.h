@@ -172,6 +172,11 @@ typedef struct {
   // keypad
   const char *kp_text;         // digits typed so far
   const char *kp_err;          // why the last entry was refused, or NULL
+#ifdef JDS_CUT
+  const char *kp_hint;         // JDS: the line under the entry, in place of "Type it, then press kHz or MHz"
+  float cut_cm;                // JDS: cm per leg to the target: > 0 cut, < 0 add, 0 none
+  uint8_t cut_learned;         // JDS: from the last cut, not the half-wave estimate
+#endif
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;

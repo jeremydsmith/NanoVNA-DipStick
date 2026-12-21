@@ -534,7 +534,12 @@ static void build_check(const dt_model_t *m) {
     char *p = m->swr < 9.995f ? dt_fmt_fixed(b1, m->swr, 2) : cat(b1, "HI");
     if (m->flags & DTM_DIP_BELOW)      { cat(p, " at low edge");  bc = T->warn; }
     else if (m->flags & DTM_DIP_ABOVE) { cat(p, " at high edge"); bc = T->warn; }
-    else { p = cat(p, " at "); dt_fmt_freq(p, m->f_dip); }
+    else {
+      p = cat(p, " at "); dt_fmt_freq(p, m->f_dip);
+#ifdef JDS_CUT
+      bc = m->swr < 1.5f ? T->good : m->swr < 2.0f ? T->text : T->warn;   // JDS: GOOD / OK / HIGH, as the big number
+#endif
+    }
   }
   row(y, rh, "BEST SWR", ok ? dt_strdup(b1) : "-", bc); y += rh;
   if (ok) {
@@ -595,6 +600,17 @@ static void build_check(const dt_model_t *m) {
     else if (pct < 0.3f)               { what = "ON TARGET"; b1[0] = 0; }
     else { what = ratio < 1.0f ? "SHORTEN " : "LENGTHEN "; dir = ratio < 1.0f ? -1 : 1;
            char *p = dt_fmt_fixed(b1, pct, 1); cat(p, "%"); }
+#ifdef JDS_CUT
+    bool cut = dir && m->cut_cm != 0 && !(m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE));
+    if (cut) {                                     // JDS: "CUT 1.5 cm" (each leg) in place of "SHORTEN 0.8%"
+      float c = m->cut_cm < 0 ? -m->cut_cm : m->cut_cm;
+      what = m->cut_cm > 0 ? "CUT " : "ADD ";
+      char *p = dt_fmt_fixed(b1, c, c < 10 ? 1 : 0); cat(p, " cm");
+    }
+    int l1 = cut ? 2 : 7, l2 = cut ? 14 : 21;      // three small lines beside it
+#else
+    int l1 = 7, l2 = 21;
+#endif
     char line[24]; strcpy(line, what); strcat(line, b1);
     int tx = 18;
     if (dir < 0) { tri_down(26, y + ah / 2, 8, T->accent_text); tx = 40; }
@@ -614,15 +630,19 @@ static void build_check(const dt_model_t *m) {
     } else if (dir) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
-      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+      dt_text(DT_W - 14, y + l1, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
 #ifdef JDS_TARGETS
       {                                            // JDS: name the target: "below SSB 28.300" (BAND: "below target 28.300")
         char *q = cat(b2, dir < 0 ? "below " : "above ");
         q = cat(q, m->tname ? m->tname : "target");
         *q++ = ' ';
         dt_fmt_fixed(q, m->target / 1e6f, m->target >= 100000000u ? 2 : 3);
-        dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+        dt_text(DT_W - 14, y + l2, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
       }
+#ifdef JDS_CUT
+      if (cut) dt_text(DT_W - 14, y + 26, &dt_font_small, m->cut_learned ? T->good : T->muted, DT_RIGHT,
+                       m->cut_learned ? "each leg, learned" : "each leg, estimate");
+#endif
 #else
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
 #endif
@@ -1907,7 +1927,11 @@ static void build_keypad(const dt_model_t *m) {
   const char *t = m->kp_text && *m->kp_text ? m->kp_text : NULL;
   dt_text(DT_W - 18, y + 10, &dt_font_title, t ? T->strong : T->muted, DT_RIGHT, t ? t : "0");
   if (m->kp_err) dt_text(18, y + h - 24, &dt_font_body, T->warn, DT_LEFT, m->kp_err);
+#ifdef JDS_CUT
+  else dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, m->kp_hint ? m->kp_hint : "Type it, then press kHz or MHz");
+#else
   else dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, "Type it, then press kHz or MHz");
+#endif
   // Keys
   for (int i = 0; i < 12; i++) {
     int c = i % 3, r = i / 3;
