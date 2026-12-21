@@ -713,6 +713,9 @@ static void build_check(const dt_model_t *m) {
     dt_rect(bx0, G_Y, bx1 - bx0, G_H, T->band_fill);
   }
   dt_hdash(G_X, graph_y(2.0f), G_W, 1, 4, 3, T->two_line);
+#ifdef JDS_CUT
+  dt_hdash(G_X, graph_y(3.0f), G_W, 1, 2, 3, T->warn);   // JDS: 3:1, short orange dots (2:1 has longer dashes)
+#endif
   dt_frame(G_X, G_Y, G_W, G_H, 1, T->border);
   if (m->band_hi > m->band_lo) {
     dt_vline(graph_x(m, m->band_lo), G_Y, G_H, 1, T->accent);
@@ -721,6 +724,9 @@ static void build_check(const dt_model_t *m) {
   }
   dt_vdash(graph_x(m, m->target), G_Y, G_H, 1, 2, 3, T->accent);
   dt_text(G_X + 4, graph_y(2.0f) - 13, &dt_font_small, T->two_line, DT_LEFT, "2:1");
+#ifdef JDS_CUT
+  dt_text(G_X + 4, graph_y(3.0f) - 13, &dt_font_small, T->warn, DT_LEFT, "3:1");
+#endif
   if (m->ref_curve && m->ref_n >= 2) {             // saved result, thin and muted under the live curve
     int16_t *pts = dt_pts;
     for (int i = 0; i < m->ref_n; i++) {
