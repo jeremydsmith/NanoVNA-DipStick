@@ -3,11 +3,11 @@
 // dt_bands[] (saved results and the power-on band are stored by its index).
 #ifdef JDS_BANDS
 // Indices into dt_bands[]: 40m to 10m; 2m and 70cm; GMRS/FRS
-static const uint8_t jds_g_hf[] = {3, 4, 5, 6, 7, 8, 9}, jds_g_vu[] = {11, 13}, jds_g_gmrs[] = {22};
+// One list, every band on one screen: no group step (no Custom range either: with a setup on the
+// card it could never be calibrated)
+static const uint8_t jds_g_all[] = {3, 4, 5, 6, 7, 8, 9, 11, 13, 22};
 static const struct { const char *name, *span; const uint8_t *b; uint8_t n; } jds_groups[] = {
-  {"HF",        "40m\x83" "10m",      jds_g_hf,   sizeof jds_g_hf},
-  {"VHF / UHF", "2m \x80 70cm",        jds_g_vu,   sizeof jds_g_vu},
-  {"GMRS",      "462\x83" "468 MHz",  jds_g_gmrs, sizeof jds_g_gmrs},   // one band: opens it straight away
+  {"BANDS", NULL, jds_g_all, sizeof jds_g_all},
 };
 #define DT_NGROUPS     ((int)(sizeof jds_groups / sizeof jds_groups[0]))
 #define DT_GNAME(g)    jds_groups[g].name

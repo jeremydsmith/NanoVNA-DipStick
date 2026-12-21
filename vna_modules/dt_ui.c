@@ -404,6 +404,12 @@ static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 #endif // JDS: JDS_TRIM_CABLE
 static void dt_go(uint8_t view, uint8_t sel) {
+#ifdef JDS_BANDS
+  if (view == V_GROUPS) {                          // JDS: no group step: straight to the one band list
+    U.group = 0; view = V_BANDS; sel = 0;
+    for (int i = 0; i < DT_GN(0); i++) if (DT_GBAND(0, i) == dt_band) sel = (uint8_t)i;
+  }
+#endif
 #ifdef JDS_TRIM_ADV
   if (view == V_MENU && sel == M_CAL) sel = M_TUNE;   // JDS: the menu's Calibrate is the setup one now
 #endif
@@ -1004,6 +1010,9 @@ static void dt_build_model(void) {
       M.items[i].value_warn = slot < 0;
     }
     M.n_items = n;
+#ifdef JDS_BANDS
+    M.title = "BAND";
+#endif
     dt_set_keys("BACK", "UP", "DOWN", "SELECT");
     break;
   }
@@ -2636,7 +2645,11 @@ static void dt_back(void) {
     case V_CHECK:     dt_go(V_MENU, M_CHECK); break;
     case V_MULTI:     dt_go(V_MENU, M_MULTI); break;
     case V_GROUPS:    dt_go(dt_band >= 0 ? V_CHECK : V_MENU, 0); break;
+#ifdef JDS_BANDS
+    case V_BANDS:     if (dt_band >= 0) dt_open_check(); else dt_go(V_MENU, M_CHECK); break;   // JDS: no groups to go back to
+#else
     case V_BANDS:     dt_go(V_GROUPS, U.group); break;
+#endif
 #ifdef JDS_TRIM_ADV
     case V_CAL_SETUP: dt_go(V_ADV, JDS_A_CAL); break;   // JDS: it lives under Advanced
 #else

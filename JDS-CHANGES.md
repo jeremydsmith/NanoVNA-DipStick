@@ -229,7 +229,12 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - Menus are numbered 1 2 3, not 01 02 03.
 - On Antenna Check, the dotted target line is white (it was yellow).
 
-Part A free now: 17,312 bytes. Fixed RAM: 24,960 of 32,768.
+- One band list, no group step: tapping the band (or Antenna Check with no
+  band yet) opens BAND with all ten bands on one screen, and no explanation
+  text. BACK returns to Antenna Check. Custom range is gone: with a setup on
+  the card it could never be calibrated.
+
+Part A free now: 17,376 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
