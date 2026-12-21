@@ -26,8 +26,18 @@ you can trim (a 10m or 20m dipole is ideal).
 Only `build/H4.dfu` (or `build/H4.hex`). **Never a `.bin`**: a `.bin` covers
 the stock factory-calibration slot between the two parts.
 
+Two commands, the same as the Makefile's `flash` target. First, write both
+parts:
+
 ```
-dfu-util -d 0483:df11 -a 0 -s :leave -D H4.dfu
+dfu-util -d 0483:df11 -a 0 -D H4.dfu
+```
+
+Then leave update mode and start the firmware, by reading 4 bytes back with
+`leave` (this writes nothing):
+
+```
+dfu-util -d 0483:df11 -a 0 -s 0x08000000:4:leave -U leave.tmp
 ```
 
 The `.dfu` carries both parts with their addresses, and dfu-util erases and
@@ -86,15 +96,21 @@ Compare with stock DipStick on the same unit, if you have notes from it:
 
 1. Tap the CUT line, enter what you really cut, then CUT.
 2. Re-measure. Is the new dip where the estimate said, within about 20%?
-3. Cut again. The line should now say "learned", and land closer.
+3. Re-measure twice more without touching it: after two steady sweeps the
+   line says "learned". Cut again; it should land closer.
 4. Switch off and on. It still says "learned" (rate kept on the card).
-5. On the PC, open `LOG/TRIM.CSV` in a spreadsheet. Check there is one row
+5. After step 7, type `dtstack` in a serial terminal (if you use one): the
+   stack still has room left.
+6. On the PC, open `LOG/TRIM.CSV` in a spreadsheet. Check there is one row
    per cut and per SAVE, and that the date and time come from the H4's clock.
 
 ## 8. Things that must still be safe
 
-- [ ] SD card out: Antenna Check still runs, using the H4's own (Built-in)
-      calibration, and nothing hangs.
+- [ ] Switch off, take the SD card out, switch on: Antenna Check still runs on
+      the H4's own (Built-in) calibration, and nothing hangs.
+- [ ] Card pulled while a setup is in use (the H4 on): the bands show NO CAL
+      and each band change waits a moment for the card. Nothing hangs. Card
+      back in: it reads again.
 - [ ] Card out in the middle of Calibrate: an error message, no lock-up.
 - [ ] Advanced, Calibrate in H4 still works and saves in the H4 as before.
 - [ ] DipStick's own calibration-check warning still appears if a band is

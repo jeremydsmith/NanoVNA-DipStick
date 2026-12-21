@@ -869,12 +869,12 @@ static void dt_build_model(void) {
       memcpy(all, M.items, sizeof all);
       all[JDS_A_CAL] = (dt_item_t){0};
       all[JDS_A_CAL].label = "Calibrate in H4";
-      all[JDS_A_CAL].value = "Choke, Charts";
+      all[JDS_A_CAL].value = "Choke, Built-in";
       all[A_SMITH].label = "Charts";              // SWR, Smith, R + jX
       for (int i = 0; i < JDS_NADV; i++) M.items[i] = all[jds_adv[i]];
       M.n_items = JDS_NADV;
       uint8_t a = jds_adv[U.sel < JDS_NADV ? U.sel : 0];
-      M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) and Charts use them. Antenna Check uses the setup's, from Calibrate."
+      M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) uses them, and setup Built-in. Other setups use the card's, from Calibrate."
              : a == A_SMITH ? dt_menu_notes[M_SWR] : dt_adv_notes[a]; }
 #endif
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");
@@ -1914,6 +1914,7 @@ static uint8_t dt_cal_inside(freq_t lo, freq_t hi) {
 #endif
 
 static void dt_cal_start(uint8_t range) {
+  if (range >= DT_CAL_PRESETS && dt_band < 0) return;   // JDS: (review) "this band only" needs a band
 #ifdef DT_CAL_EVERYTHING
   uint8_t inside = range < DT_CAL_WIDE ? dt_cal_inside(dt_cal_ranges[range].lo, dt_cal_ranges[range].hi) : 0;
 #endif
@@ -3589,12 +3590,15 @@ static void dt_touch(int lx, int ly) {
 #else
   int row_h = U.view == V_MENU || U.view == V_ADV ? DT_MENU_ROW_H : DT_LIST_ROW_H;
 #endif
-  if (dt_list_len() && y >= DT_STATUS_H) {
+  int shown = jds_shown(U.view, dt_list_len());   // JDS: hidden rows are not on screen: count only the drawn ones
+  if (shown && y >= DT_STATUS_H) {
     // A long list is drawn with tighter rows (build_list): use the same height
     // here, or taps further down the list land on the row above
-    if (dt_list_len() * row_h > DT_KEYS_Y - DT_STATUS_H) row_h = (DT_KEYS_Y - DT_STATUS_H) / dt_list_len();
+    if (shown * row_h > DT_KEYS_Y - DT_STATUS_H) row_h = (DT_KEYS_Y - DT_STATUS_H) / shown;
     int i = (y - DT_STATUS_H) / row_h;
-    if (i < dt_list_len()) {
+    if (i < shown) {
+      i = jds_row_on_screen(U.view, i);            // JDS: rows below hidden ones
+      if (i >= dt_list_len()) return;
 #ifndef DT_V2                                        // the H4 first; the ports get it with their next builds
       if (i != U.sel) {                              // a tap on another row: "press again" does not follow it (#228)
         U.del_armed = 0; U.sd_armed = 0; U.sd_msg = NULL; U.dfu_armed = 0; U.cal_armed = 0;
@@ -3603,7 +3607,6 @@ static void dt_touch(int lx, int ly) {
 #endif
       }
 #endif
-      i = jds_row_on_screen(U.view, i);            // JDS: rows below hidden ones
       U.sel = i; dt_select();
     }
     return;

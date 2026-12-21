@@ -1086,6 +1086,9 @@ static void load_settings(void) {
 }
 #endif
 
+// JDS: a card calibration that failed to read leaves current_props half written: start again from the defaults
+void jds_default_properties(void) { load_default_properties(); update_frequencies(); }
+
 int load_properties(uint32_t id) {
   int r = caldata_recall(id);
   DT_LOG("load slot %d -> %d pts %d calpts %d", id, r, current_props._sweep_points, current_props._cal_sweep_points);

@@ -128,8 +128,9 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 
 - The main menu's Calibrate is the setup one (was Batch Calibrate; its screen
   is titled CALIBRATE). DipStick's own Calibrate moved under Advanced as
-  "Calibrate in H4" (`JDS_A_CAL` in `jds_bands.c`): Choke Check (THRU) and
-  SWR Chart use its calibrations, and Antenna Check with Setup "Built-in".
+  "Calibrate in H4" (`JDS_A_CAL` in `jds_bands.c`): Choke Check (THRU) uses
+  its calibrations, and so do Antenna Check and Charts with Setup "Built-in".
+  With a setup on the card, Charts use the setup's calibration.
   BACK from it returns to Advanced. The main menu has seven rows.
 - Row hiding takes several rows per list now (`jds_hidden()`, a bit a row).
 - Cost: 344 bytes.
@@ -234,7 +235,31 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   text. BACK returns to Antenna Check. Custom range is gone: with a setup on
   the card it could never be calibrated.
 
-Part A free now: 17,376 bytes. Fixed RAM: 24,960 of 32,768.
+### Fixes from the Fable review (2026-12-21)
+
+- Taps on lists count only the rows on screen. A tap below the last row did
+  nothing useful before; under Calibrate in H4 with no band it started a
+  calibration with no band (a crash on the H4). Settings taps no longer land
+  up to a row low. `dt_cal_start` refuses "this band only" with no band.
+- A card calibration that fails to read, with no H4 slot to fall back on,
+  resets to DipStick's defaults (`jds_default_properties()` in main.c)
+  instead of leaving a half-read record.
+- The cut rate is learned once per cut: when two sweeps in a row agree within
+  10%, on the same view the cut was entered on, with the dip moved at least
+  three sweep steps. Cuts under 0.5 cm are logged but not learned from. The
+  rate is written to the card at once.
+- The rates file merges with what is on the card, so a start without the card
+  can no longer zero it. Rates read back must be what a wire antenna on that
+  band can do.
+- Pan: back inside the band in the BAND view, the band's own calibration is
+  loaded again. No pan with no calibration, or one narrower than the view.
+- The log row buffer is static (off the stack). The CSV target column says
+  "center" for the default target.
+- Hiding Charts from the main menu goes with `JDS_TRIM_ADV`.
+- Test plan: the Makefile's two-step install; the card-pulled check split
+  into "out at power-on" and "pulled while on"; `dtstack` after trimming.
+
+Part A free now: 16,760 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

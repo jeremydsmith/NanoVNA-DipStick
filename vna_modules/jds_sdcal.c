@@ -142,6 +142,8 @@ static bool jds_rec_ok(void) {       // the same checks as DipStick's dt_sd_rest
          current_props._cal_sweep_points <= SWEEP_POINTS_MAX;
 }
 static void jds_rec_apply(void) {}   // read straight into current_props; dt_select_band() sets the sweep
+void jds_default_properties(void);   // main.c
+static void jds_rec_reset(void) { jds_default_properties(); }   // after a half read
 #else                                // the simulator's slots hold fewer fields
 static properties_t jds_rec;
 #define JDS_REC      ((void *)&jds_rec)
@@ -162,6 +164,7 @@ static void jds_rec_apply(void) {
   memcpy(cal_data, jds_rec._cal_data, sizeof cal_data);
   dt_sweep_fresh = false;
 }
+static void jds_rec_reset(void) {}  // the simulator reads into its own copy
 #endif
 
 //------------------------------------------------------------------------------
@@ -233,7 +236,7 @@ int jds_band_load(int b) {
   if (ok && jds_rec_ok() && JDS_REC_F0 == lo && JDS_REC_F1 == hi) { jds_rec_apply(); return JDS_SD_SLOT; }
   // Unreadable: forget it, and put a whole record back in place of what was half read
   if (jds_zoom) J.have &= ~(1u << b); else J.havew &= ~(1u << b);
-  { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); }
+  { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); else jds_rec_reset(); }   // (review) no slot: the defaults
   cal_status &= ~CALSTAT_APPLY;
   return -1;
 }
@@ -418,17 +421,25 @@ static void jds_zoom_toggle(void) {
 // own calibration ends at the view, so a slide out of it goes on with the band's WIDE one.
 static void jds_pan(int dir) {
   freq_t span = frequency1 - frequency0, step = span / 4;
+  if (!dt_cal_ok() || span == 0) return;           // (review) nothing calibrated to slide over
   freq_t lo = dir < 0 ? (frequency0 > step ? frequency0 - step : 0) : frequency0 + step;
-  if (dt_cal_ok() && jds_zoom && JDS_ON && dt_band >= 0 && (lo < cal_frequency0 || lo + span > cal_frequency1)) {
-    jds_zoom = 0;
-    bool w = jds_band_load(dt_band) >= 0;
-    jds_zoom = 1;
-    if (!w) jds_band_load(dt_band);                // no WIDE file: stay on the BAND one
+  if (jds_zoom && JDS_ON && dt_band >= 0) {
+    freq_t blo = 0, bhi = 0;
+    int it = jds_item_of(dt_band);
+    if (it >= 0) jds_item_range(it, &blo, &bhi);   // the BAND file's range (jds_zoom is set)
+    bool inband = lo >= blo && lo + span <= bhi;
+    bool onband = cal_frequency0 == blo && cal_frequency1 == bhi;
+    if (inband && !onband) jds_band_load(dt_band);   // (review) back inside the band: its own calibration again
+    else if (!inband && onband) {                   // out of it: the band's WIDE calibration
+      jds_zoom = 0;
+      bool w = jds_band_load(dt_band) >= 0;
+      jds_zoom = 1;
+      if (!w) jds_band_load(dt_band);              // no WIDE file: stay on the BAND one
+    }
   }
-  if (dt_cal_ok()) {
-    if (lo < cal_frequency0) lo = cal_frequency0;
-    if (lo + span > cal_frequency1) lo = cal_frequency1 - span;
-  }
+  if (!dt_cal_ok() || cal_frequency1 - cal_frequency0 < span) return;   // (review) a calibration narrower than the view
+  if (lo < cal_frequency0) lo = cal_frequency0;
+  if (lo + span > cal_frequency1) lo = cal_frequency1 - span;
   set_sweep_frequency(ST_START, lo);
   set_sweep_frequency(ST_STOP, lo + span);
   U.have = false; U.dirty = true;

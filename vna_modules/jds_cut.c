@@ -22,8 +22,12 @@ static struct {
   uint8_t init;                          // the rates have been read from the card
   int8_t band;                           // the band the last cut was made on
   uint8_t pending;                       // a cut was entered: learn from the sweeps after it
+  uint8_t agree;                         // sweeps in a row that gave the same rate
+  uint8_t zoom;                          // the view the cut was entered on
   float cut;                             // cm per leg: > 0 cut, < 0 added
+  float last;                            // the rate the last sweep gave
   freq_t f0;                             // the dip before it
+  freq_t s0, s1;                         // the sweep then: learn only from the same view
   float rate[32];                        // MHz per cm of one leg, by band; 0 not learned yet
 } K = {.band = -1};
 
@@ -34,17 +38,26 @@ static bool jds_dip_usable(void);
 static freq_t jds_check_target(void);
 static const char jds_rates_name[] = "LOG/RATES.BIN", jds_log_name[] = "LOG/TRIM.CSV";
 
-static void jds_rates_read(void) {
-  UINT r = 0;
-  K.init = 1;
-  if (!jds_mount() || f_open(fs_file, jds_rates_name, FA_READ) != FR_OK) return;
-  float t[32];
-  if (f_read(fs_file, t, sizeof t, &r) == FR_OK && r == sizeof t) memcpy(K.rate, t, sizeof t);
-  f_close(fs_file);
-  for (int i = 0; i < 32; i++) if (!(K.rate[i] > 0 && K.rate[i] < 100)) K.rate[i] = 0;   // nothing odd from the card
+static float jds_rate_est(float mhz);
+static bool jds_rate_sane(int b, float r) {          // inside what a wire antenna on band b can do
+  if (b < 0 || b >= 32 || b >= DT_BAND_COUNT) return false;
+  float e = jds_rate_est((dt_bands[b].lo / 2 + dt_bands[b].hi / 2) / 1e6f);
+  return r > e * 0.2f && r < e * 5.0f;
 }
-static void jds_rates_write(void) {
+// The card's rates, for the bands not learned since power-on (none, the first time). Mounts:
+// call it only where the card may be used (a cut, SAVE, the first look at a cut number).
+static void jds_rates_merge(void) {
+  UINT r = 0;
+  float t[32];
+  if (!jds_mount() || f_open(fs_file, jds_rates_name, FA_READ) != FR_OK) return;
+  bool ok = f_read(fs_file, t, sizeof t, &r) == FR_OK && r == sizeof t;
+  f_close(fs_file);
+  if (ok) for (int i = 0; i < 32; i++) if (K.rate[i] == 0 && jds_rate_sane(i, t[i])) K.rate[i] = t[i];
+}
+static void jds_rates_read(void) { K.init = 1; jds_rates_merge(); }
+static void jds_rates_write(void) {               // (review) merges first: a start without the card loses nothing on it
   UINT w = 0;
+  jds_rates_merge();
   if (!jds_mount()) return;
   f_mkdir("LOG");
   if (f_open(fs_file, jds_rates_name, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return;
@@ -66,7 +79,8 @@ static void jds_log(const char *event, float cut) {
   if (dt_band < 0 || !jds_mount()) return;
   static const char head[] = "date,time,band,setup,view,event,cut_cm_per_leg,dip_mhz,swr_at_dip,r_ohm,x_ohm,"
                              "target_mhz,target,swr_at_target,calibration\r\n";
-  char b[200], *p = b;
+  static char b[200];                              // (review) static: off the UI thread's stack
+  char *p = b;
   FILINFO fi;
   UINT w;
   f_mkdir("LOG");
@@ -88,7 +102,8 @@ static void jds_log(const char *event, float cut) {
     p = jds_csv_f(p, U.res.x, 1);
   } else p = dt_cat(p, ",,,,");
   p = jds_csv_f(p, tg / 1e6f, 4);
-  p = jds_csv_s(p, dt_target_freq && dt_target_freq == dt_mode_target(dt_band, dt_mode) ? dt_mode_name(dt_mode) : "typed");
+  p = jds_csv_s(p, !dt_target_freq ? "center"
+                 : dt_target_freq == dt_mode_target(dt_band, dt_mode) ? dt_mode_name(dt_mode) : "typed");   // (review)
   if (ok) { float s, r, x; dt_at_freq(tg, &s, &r, &x); p = jds_csv_f(p, s < 99 ? s : 99, 2); } else *p++ = ',';
   bool rough = !dt_cal_ok() || cal_frequency0 != frequency0 || cal_frequency1 != frequency1;
   p = dt_cat(p, !dt_cal_ok() ? "none" : rough ? "rough" : "own");
@@ -118,13 +133,25 @@ static bool jds_dip_usable(void) {
          !(U.res.flags & (DTM_OPEN | DTM_FLAT | DTM_DIP_BELOW | DTM_DIP_ABOVE));
 }
 
-// Each sweep after a cut: how far the dip has moved for it. A reading far from what any
-// wire antenna does (the antenna still down, the dip not moved yet) is not learned from.
+// The sweeps after a cut: how far the dip has moved for it. Learned once (review), when two
+// sweeps in a row agree within 10%, on the view the cut was entered on, and the dip moved at
+// least three sweep steps; then kept on the card. A reading far from what a wire antenna
+// does (the antenna still down, the dip not moved yet) is not learned from.
 static void jds_cut_learn(void) {
   if (!K.pending || K.band != dt_band || dt_band < 0 || dt_band >= 32 || !jds_dip_usable()) return;
+  if (K.zoom != jds_zoom || frequency0 != K.s0 || frequency1 != K.s1) return;
   float df = ((float)U.res.f_dip - (float)K.f0) / 1e6f;
-  float r = df / K.cut, e = jds_rate_est(U.res.f_dip / 1e6f);
-  if (r > e * 0.2f && r < e * 5.0f) K.rate[dt_band] = r;
+  float step = sweep_points > 1 ? (float)(frequency1 - frequency0) / (sweep_points - 1) / 1e6f : 0;
+  float r = df / K.cut;
+  if (step <= 0 || (df < 0 ? -df : df) < 3 * step || !jds_rate_sane(dt_band, r)) { K.agree = 0; return; }
+  float d = r - K.last;
+  if (K.agree && (d < 0 ? -d : d) <= 0.1f * (r < 0 ? -r : r)) {
+    K.rate[dt_band] = (r + K.last) / 2;
+    K.pending = 0;
+    jds_rates_write();
+    return;
+  }
+  K.last = r; K.agree = 1;
 }
 
 
@@ -144,15 +171,15 @@ static void jds_cut_open(void) {
 static void jds_cut_enter(int dir) {
   freq_t mm = dt_kp_value(10);
   if (!mm || mm > 2000) { U.kp_err = "From 0.1 to 200 cm"; U.dirty = true; return; }
-  if (K.pending) jds_rates_write();               // what the last cut taught, kept on the card
-  K.band = dt_band; K.f0 = U.res.f_dip; K.cut = dir * (mm / 10.0f); K.pending = 1;
+  K.band = dt_band; K.f0 = U.res.f_dip; K.cut = dir * (mm / 10.0f);
+  K.pending = mm >= 5;                             // (review) under 0.5 cm the dip barely moves: nothing to learn
+  K.agree = 0; K.zoom = jds_zoom; K.s0 = frequency0; K.s1 = frequency1;
   jds_log(dir > 0 ? "CUT" : "ADDED", K.cut);
   dt_go(V_CHECK, 0);
 }
 
 // SAVE on Antenna Check: a row in the trim log (DipStick keeps its own saved result too)
 static void jds_log_save(void) {
-  if (K.pending) jds_rates_write();
   jds_log("SAVE", 0);
 }
 

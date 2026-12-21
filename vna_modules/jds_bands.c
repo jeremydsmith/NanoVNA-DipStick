@@ -46,10 +46,10 @@ static uint32_t jds_hidden(uint8_t view) {
   if (view == V_CAL_SETUP) h |= 1u << 2;           // LoRa/33cm
 #endif
 #ifdef JDS_TRIM_CABLE
-  if (view == V_MENU) h |= 1u << M_CABLE | 1u << M_SWR;   // Charts: under Advanced
+  if (view == V_MENU) h |= 1u << M_CABLE;
 #endif
 #ifdef JDS_TRIM_ADV
-  if (view == V_MENU) h |= 1u << M_CAL;            // under Advanced: Calibrate in H4
+  if (view == V_MENU) h |= 1u << M_CAL | 1u << M_SWR;   // under Advanced: Calibrate in H4, Charts
 #endif
 #ifdef JDS_US_ONLY
   if (view == V_SETTINGS) h |= 1u << S_ITU;        // the US band plan only
@@ -64,6 +64,11 @@ static uint32_t jds_hidden(uint8_t view) {
 static int jds_row_on_screen(uint8_t view, int i) { // a tapped screen row to DipStick's row
   for (int r = 0; r <= i && r < 32; r++) if (jds_is_hidden(view, r)) i++;
   return i;
+}
+static int jds_shown(uint8_t view, int n) {          // rows on screen, of DipStick's n
+  int s = n;
+  for (int r = 0; r < n && r < 32; r++) if (jds_is_hidden(view, r)) s--;
+  return s;
 }
 #define JDS_HIDE_ROW() do { uint32_t h_ = jds_hidden(U.view); \
     for (int r_ = M.n_items - 1; r_ >= 0; r_--) if (r_ < 32 && (h_ >> r_ & 1)) { \
