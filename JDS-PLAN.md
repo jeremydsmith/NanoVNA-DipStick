@@ -10,29 +10,26 @@ Changes marked **(R)** came from reviewing RigExpert's critique of DipStick
 screen can claim, so the features below say how good a reading is, and refuse
 to suggest a cut when the reading can't support one.
 
-## 4.1 SD calibrations by band and setup
+## 4.1 + 4.2 SD calibrations by band and setup, made by BATCH CALIBRATE
 
-- `.cal` files on the SD card, one per band and setup:
-  `<BAND>_<SETUP>[_<VARIANT>].cal`, plus an optional `SETUPS.TXT` that maps
-  existing file names to band and setup, so nothing has to be renamed.
-- SETUP key after choosing a band: a grid of setups (PORT, PIGTAIL, RG8X 50FT,
-  and any others on the card). A missing one shows NO CAL with a CALIBRATE key
-  that runs open, short and load for that band and saves to that file name.
-- Banner on every measuring screen: the setup, the file and **(R)** how good the
-  calibration is, e.g. `via RG8X 50FT Â· 20M_RG8X50.cal Â· own cal Â· 25 kHz step`.
-- Loaded into RAM. The internal flash slots work exactly as before.
-- **First test:** do the existing files load (record size, `PROPERTIES_MAGIC`,
-  checksum)? If only the checksum fails, accept files from the calibration folder
-  and say so.
-- **(R) 401-point files.** Stock NanoVNA-D on the H4 most likely saves 401-point
-  calibrations; DipStick holds 201. If so: convert by keeping every other point
-  (exact for 401 points), written as new files. The originals are never changed.
+A fresh start: no old `.cal` files are read or converted. Every SD calibration
+is made by this firmware, so it knows exactly what each file holds.
 
-## 4.2 Batch calibration per setup
-
-One setup and a list of bands (e.g. 40, 30, 20, 17, 15, 12, 10m; or 2m, 70cm,
-GMRS), 201 points each. OPEN on every band, then SHORT, then LOAD: three
-connector swaps, one file per band. DipStick's wrong-part checks at every step.
+- **BATCH CALIBRATE:** pick a setup and the bands (e.g. 40, 30, 20, 17, 15,
+  12, 10m; or 2m, 70cm, GMRS). OPEN is swept on every band, then SHORT on every
+  band, then LOAD on every band: three connector swaps in all, not three per
+  band. 201 points per band, each covering band ± margin (4.3). DipStick's
+  wrong-part checks run at every step, on every band. One file per band.
+- Files on the SD card, one per band and setup: `CAL/<BAND>_<SETUP>.cal`
+  (e.g. `CAL/20M_RG8X50.cal`). The same record DipStick already writes for
+  its SD backup (`properties_t`, with its magic number and checksum).
+- **SETUP key** after choosing a band: the setups (PORT, PIGTAIL, RG8X 50FT,
+  and any others found on the card). A band with no file for the setup shows
+  NO CAL, with a key into BATCH CALIBRATE for it.
+- **Banner** on every measuring screen: the setup, the file and **(R)** how
+  good the calibration is, e.g. `via RG8X 50FT · 20M_RG8X50.cal · 25 kHz step`.
+- Loaded into RAM. DipStick's internal flash slots and its own calibration
+  wizard work exactly as before; this is in addition.
 
 ## 4.3 Band margin and targets
 
