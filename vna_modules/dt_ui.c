@@ -73,9 +73,14 @@ static char *dt_cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; re
 
 // Cable Check loss table: one frequency per band
 static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
+#ifdef JDS_BANDS                                    // JDS: K1KFX's bands (no LoRa)
+  {"40m", 7150000}, {"30m", 10125000}, {"20m", 14175000}, {"17m", 18118000}, {"15m", 21225000},
+  {"12m", 24940000}, {"10m", 28500000}, {"2m", 146000000}, {"70cm", 440000000}, {"GMRS", 462600000},
+#else
   {"160m", 1850000}, {"80m", 3650000}, {"40m", 7150000}, {"20m", 14175000}, {"15m", 21225000},
   {"10m", 28500000}, {"6m", 50300000}, {"2m", 146000000}, {"1.25m", 223500000}, {"70cm", 440000000},
   {"LoRa 868", 868000000}, {"LoRa 915", 915000000},
+#endif
 };
 #define DT_LOSS_TBL ((int)(sizeof dt_loss_tbl / sizeof dt_loss_tbl[0]))
 #define DT_C_MPS      299792458.0f
@@ -393,6 +398,9 @@ static int dt_sd_restore(uint8_t mark);
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 static void dt_go(uint8_t view, uint8_t sel) {
+#ifdef JDS_BANDS
+  if (view == V_CAL_SETUP && sel == JDS_CAL_HIDDEN) sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;   // JDS: never the hidden LoRa/33cm row
+#endif
 #ifdef JDS_TRIM_ADV
   if (view == V_ADV) sel = jds_adv_row(sel);       // JDS: DipStick names an A_* row; on screen it is counted
 #endif
@@ -971,6 +979,9 @@ static void dt_build_model(void) {
       M.items[U.sel].value = "press again"; M.items[U.sel].value_warn = 1;
       M.note = dt_cal_warn;
     }
+#ifdef JDS_BANDS
+    JDS_CAL_COMPACT();                             // JDS: no LoRa/33cm row
+#endif
     dt_set_keys("MENU", "UP", "DOWN", "START");
 #ifdef DT_CAL_EVERYTHING
     if (!U.cal_armed && dt_cal_row_slot(U.sel) >= 0) {   // a calibration to remove: CLEAR, twice
@@ -1965,6 +1976,9 @@ static void dt_cable_measure(void) {
   int sa = dt_cal_slot_for(3000000, 28000000), sb = dt_cal_slot_for(50000000, 200000000);
   int sc = dt_cal_slot_for(860000000, 930000000);
   if (sc == sa || sc == sb) sc = -1;              // already swept
+#ifdef JDS_BANDS
+  sc = -1;                                         // JDS: no LoRa sweep
+#endif
   U.cab.flags = 0; U.cab_loss_hf = U.cab_loss_vhf = U.cab_loss_band = -1; U.cab_band = -1;
   for (int i = 0; i < DT_LOSS_TBL; i++) U.cab_tbl[i] = -1;
   U.cab_nocal = sa < 0 && sb < 0 && sc < 0;
@@ -3169,6 +3183,9 @@ static void dt_move(int dir) {
   U.clr_armed = 0;
 #endif
   U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;
+#ifdef JDS_BANDS
+  if (U.view == V_CAL_SETUP && U.sel == JDS_CAL_HIDDEN) U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;   // JDS: past LoRa/33cm
+#endif
   U.dirty = true;
 }
 
@@ -3432,6 +3449,9 @@ static void dt_touch(int lx, int ly) {
         U.clr_armed = 0;
 #endif
       }
+#endif
+#ifdef JDS_BANDS
+      if (U.view == V_CAL_SETUP && i >= JDS_CAL_HIDDEN) i++;   // JDS: rows below the hidden LoRa/33cm one
 #endif
       U.sel = i; dt_select();
     }

@@ -58,9 +58,13 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   Hooks: the group screens in `dt_ui.c` go through `DT_G*` macros.
 - `JDS_TRIM_ADV`: Advanced shows Smith Chart, R + jX Chart and Choke Check.
   Coax Test, Loss / Gain and Filter Check are off the menu (code still in).
-- Cost: 212 bytes of part A.
+- LoRa/33cm is gone everywhere: Calibrate skips its preset row (the row is
+  hidden; DipStick's preset numbers and slots are unchanged), Cable Check's
+  loss table lists K1KFX's bands (40m to 10m, 2m, 70cm, GMRS) and no longer
+  sweeps a LoRa calibration.
+- Cost: 240 bytes of part A.
 
-Part A free now: 9,088 bytes.
+Part A free now: 9,060 bytes.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

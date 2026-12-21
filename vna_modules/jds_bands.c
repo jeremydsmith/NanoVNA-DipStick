@@ -15,6 +15,13 @@ static const struct { const char *name, *span; const uint8_t *b; uint8_t n; } jd
 #define DT_GN(g)       jds_groups[g].n
 #define DT_GBAND(g, i) jds_groups[g].b[i]
 
+// Calibrate: the LoRa/33cm preset is left off. DipStick's U.sel stays the preset's number;
+// the screen draws one row fewer and highlights the row it is on.
+#define JDS_CAL_HIDDEN 2
+#define JDS_CAL_COMPACT() do { \
+    for (int i_ = JDS_CAL_HIDDEN; i_ + 1 < M.n_items; i_++) M.items[i_] = M.items[i_ + 1]; \
+    M.n_items--; if (M.sel > JDS_CAL_HIDDEN) M.sel--; } while (0)
+
 // A band in the lists above (BAND up and down on Antenna Check steps through these only)
 static bool jds_band_kept(int b) {
   for (int g = 0; g < DT_NGROUPS; g++)
