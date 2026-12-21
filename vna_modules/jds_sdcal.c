@@ -45,6 +45,12 @@ static const char jds_tmp_name[] = "CAL/_BATCH.TMP";
 static const uint8_t jds_bands[] = {3, 4, 5, 6, 7, 8, 9, 11, 13, 22};
 #define JDS_NB ((int)sizeof jds_bands)
 
+// BATCH CALIBRATE ticks these groups, not single bands (jds_bands[] bits)
+static const struct { const char *name; uint16_t mask; } jds_bgroups[] = {
+  {"HF  40m" "\x83" "10m", 0x07F}, {"VHF  2m", 0x080}, {"UHF  70cm", 0x100}, {"GMRS/FRS", 0x200},
+};
+#define JDS_NG ((int)(sizeof jds_bgroups / sizeof jds_bgroups[0]))
+
 // ZOOM on Antenna Check: 0 WIDE (find the dip), 1 BAND (the last trims). See jds_sdcal.h.
 uint8_t jds_zoom;
 
@@ -404,11 +410,13 @@ static void jds_zoom_toggle(void) {
   U.have = false; U.dirty = true;
 }
 
-// CAL on Antenna Check with a setup in use: the batch list, with this band ticked
+// CAL on Antenna Check with a setup in use: the batch list, with this band's group ticked
 static void jds_batch_open_band(int b) {
-  for (int i = 0; i < JDS_NB; i++) if (jds_bands[i] == b) J.pick |= (uint16_t)(1u << i);
+  int row = 1;
+  for (int i = 0; i < JDS_NB; i++) if (jds_bands[i] == b)
+    for (int g = 0; g < JDS_NG; g++) if (jds_bgroups[g].mask >> i & 1) { J.pick |= jds_bgroups[g].mask; row = g + 1; }
   J.done = 0; J.note[0] = 0;
-  dt_go(V_JDS_BATCH, 1);
+  dt_go(V_JDS_BATCH, row);
 }
 
 //------------------------------------------------------------------------------
@@ -417,7 +425,7 @@ static void jds_batch_open_band(int b) {
 static int jds_list_len(void) {
   switch (U.view) {
   case V_JDS_SETUP: return J.n + 2;               // Built-in, the card's, New setup
-  case V_JDS_BATCH: return JDS_NB + 1;            // Setup, then the bands
+  case V_JDS_BATCH: return JDS_NG + 1;            // Setup, then the groups
   case V_JDS_NEW:   return 3;
   }
   return 0;
@@ -443,17 +451,19 @@ static void jds_model(void) {
   case V_JDS_BATCH:
     M.title = "BATCH CALIBRATE";
     M.items[0].label = "Setup"; M.items[0].value = jds_setup_name(); M.items[0].value_warn = !J.cur;
-    for (int i = 0; i < JDS_NB; i++) {
-      dt_item_t *it = &M.items[i + 1];
-      it->label = dt_bands[jds_bands[i]].name;
-      bool on = J.pick >> i & 1, have = J.cur && (J.have >> jds_bands[i] & 1);
+    for (int g = 0; g < JDS_NG; g++) {
+      dt_item_t *it = &M.items[g + 1];
+      it->label = jds_bgroups[g].name;
+      bool on = (J.pick & jds_bgroups[g].mask) != 0, have = J.cur != 0;
+      for (int i = 0; i < JDS_NB; i++)               // saved: every band of the group has its file
+        if ((jds_bgroups[g].mask >> i & 1) && !(J.have >> jds_bands[i] & 1)) have = false;
       // after a batch the list says what it saved (the note is below the rows, out of sight)
       it->value = J.done && on && have ? "SAVED" : on ? "YES" : have ? "saved" : "-";
       it->value_good = on;
     }
-    M.n_items = JDS_NB + 1;
+    M.n_items = JDS_NG + 1;
     M.note = J.note[0] ? J.note : !J.cur ? "Choose the setup first: the cable these calibrations are for."
-           : "Ticked bands are calibrated together: OPEN on all of them, then SHORT, then LOAD. Three swaps in all.";
+           : "Every band in the ticked groups, close up and wide: OPEN on all of them, then SHORT, then LOAD. Three swaps in all.";
     dt_set_keys("MENU", "UP", "DOWN", U.sel ? "TICK" : "CHANGE");
     M.keys[4] = "START";
     break;
@@ -487,7 +497,8 @@ static void jds_select(void) {
   case V_JDS_BATCH:
     J.note[0] = 0; J.done = 0;
     if (U.sel == 0) { J.ret = V_JDS_BATCH; jds_scan(); dt_go(V_JDS_SETUP, J.cur); break; }
-    J.pick ^= (uint16_t)(1u << (U.sel - 1));
+    J.pick = (J.pick & jds_bgroups[U.sel - 1].mask) ? J.pick & ~jds_bgroups[U.sel - 1].mask
+                                                    : J.pick | jds_bgroups[U.sel - 1].mask;
     U.dirty = true;
     break;
   case V_JDS_NEW:

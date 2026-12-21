@@ -115,7 +115,15 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   SPLIT 28.300", or "below target ..." for a typed or nudged target.
 - Freed 1,420 bytes (DipStick's region tables are no longer linked).
 
-Part A free now: 21,196 bytes. Fixed RAM: 24,800 of 32,768.
+### Batch Calibrate ticks groups
+
+- Four rows under Setup: HF 40m-10m, VHF 2m, UHF 70cm, GMRS/FRS (`jds_bgroups`
+  in `jds_sdcal.c`). A ticked group makes every file its bands need, close up
+  and wide; all four make 14 files in the same three swaps. A group reads
+  "saved" when every band in it has its file. CAL on Antenna Check ticks the
+  band's group. Cost: 152 bytes.
+
+Part A free now: 21,044 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
