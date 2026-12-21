@@ -133,6 +133,20 @@ is made by this firmware, so it knows exactly what each file holds.
 - A dip at the very edge of the sweep, with the curve still falling, is shown
   as "DIP BELOW 27.15 MHz ◀" (or above) rather than as a false best SWR.
 
+## Status (2026-12-21)
+
+Built and tested in the simulator: 4.0 to 4.7. Some in simpler form than
+planned below, by choice:
+- no antenna profiles; the cut calculator learns cm-per-MHz per band;
+- no match warnings; SWR colour instead;
+- PAN by < > keys, not the jog.
+
+Next:
+- review (Fable);
+- first test on the H4 (JDS-H4-TEST.md), only after an OK in the chat.
+
+Later: Tune Mode; Choke Check bands.
+
 ## 4.7 Trim log on SD
 
 One CSV row per measurement or cut in `LOG/<antenna>.csv`: date and time, antenna,
