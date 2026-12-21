@@ -537,6 +537,10 @@ static bool jds_menu_select(int sel) {
 }
 
 static void jds_menu_model(void) {
+  // DipStick's first-run note counts only calibrations in the H4; with a setup, the card's count
+  if (J.cur && (J.have | J.havew) && U.sel != M_MULTI && U.sel != M_TUNE) M.note = dt_menu_notes[U.sel < M_COUNT ? U.sel : 0];
+  if (J.cur && !(J.have | J.havew) && U.sel != M_MULTI && U.sel != M_TUNE)
+    M.note = "No calibration for this setup yet. Start with Calibrate: three swaps, and every band is ready.";
   M.items[M_MULTI].label = "Setup";           M.items[M_MULTI].value = jds_setup_name();
   M.items[M_TUNE].label = "Calibrate";        M.items[M_TUNE].value = "O, S, L";
   if (U.sel == M_MULTI) M.note = "What sits between the H4 and the antenna (PORT, a pigtail, a cable). Each has its own calibrations.";

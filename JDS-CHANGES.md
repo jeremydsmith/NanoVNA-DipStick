@@ -133,7 +133,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - Row hiding takes several rows per list now (`jds_hidden()`, a bit a row).
 - Cost: 344 bytes.
 
-Part A free now: 20,700 bytes. Fixed RAM: 24,800 of 32,768.
+### Cleaner screens
+
+- `JDS_TRIM_BADGE`: no "DT" badge at the left of the status bar, on every
+  screen; the title starts at the edge.
+- Antenna Check: the graph starts just under the rows above it (`jds_g_y`)
+  and keeps its bottom, so it is taller; with nothing to say in the trim-hint
+  row (no load, no sweep yet) the row folds away and the graph takes it.
+- Main menu note counts the setup's card files when a setup is in use (it
+  said "No calibration saved yet" with 14 files on the card).
+- Part A: 20,572 bytes free.
+
+Part A free now: 20,572 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

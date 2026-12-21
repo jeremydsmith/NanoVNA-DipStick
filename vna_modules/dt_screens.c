@@ -88,9 +88,13 @@ static int16_t dt_pts[2 * (DT_CHART_MAX + 1)];
 static void status_bar(const dt_model_t *m) {
   char buf[8];
   int x = 0, h = DT_STATUS_H;
+#ifdef JDS_TRIM_BADGE
+  x = 0;                                              // JDS: no "DT" badge; the title starts at the edge
+#else
   dt_rect(0, 0, 26, h - 1, T->accent);
   dt_text(13, 4, &dt_font_bodyb, T->on_accent, DT_CENTER, "DT");
   x = 26;
+#endif
   int w = dt_text_width(&dt_font_small, m->title) + 14;
   dt_text(x + 7, 5, &dt_font_small, T->accent_text, DT_LEFT, m->title);
   if (m->help) {                                      // "?" in a box: tap the title for help
@@ -458,9 +462,18 @@ static void build_owner(const dt_model_t *m) { (void)m; }
 // Antenna check
 //------------------------------------------------------------------------------
 #define G_X 12
+#ifdef JDS_TRIM_BW
+// JDS: the graph starts just under the rows above it and runs down to where it always ended
+// (build_check() sets it: one row fewer since 2:1 WIDTH went, and no empty trim-hint row)
+#define G_BOTTOM 428
+static int jds_g_y = 336;
+#define G_Y jds_g_y
+#define G_H (G_BOTTOM - jds_g_y)
+#else
 #define G_Y 336                              // room for the MODE sub-row above the graph
-#define G_W 296
 #define G_H 92
+#endif
+#define G_W 296
 
 static int graph_x(const dt_model_t *m, uint32_t f) {
   if (m->f1 <= m->f0) return G_X;
@@ -631,7 +644,13 @@ static void build_check(const dt_model_t *m) {
 #endif
 #endif
   }
+#ifdef JDS_TRIM_BW
+  if (!m->uncal && !ok) ah = 0;                    // JDS: nothing to say (no load, no sweep yet): no empty row
   dt_hline(0, y + ah - 1, DT_W, 2, T->border);
+  jds_g_y = y + ah + 8;
+#else
+  dt_hline(0, y + ah - 1, DT_W, 2, T->border);
+#endif
 #if !DT_SMALL        // 2.8": the sweep graph lives on the SWR Chart screen
   if (m->band_hi > m->band_lo) {
     int bx0 = graph_x(m, m->band_lo), bx1 = graph_x(m, m->band_hi);
