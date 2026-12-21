@@ -1368,11 +1368,7 @@ static void build_swr_chart(const dt_model_t *m) {
   chart_frame(m);
   float top = 2;                                      // scale 1..top
   for (int i = 0; i < m->chart_n; i++) if (m->ca[i] > top) top = m->ca[i];
-#ifdef JDS_CUT
-  top = 4;                                            // JDS: 1 to 4, the same as Antenna Check
-#else
-  top = top <= 2 ? 2 : top <= 3 ? 3 : top <= 5 ? 5 : 10;
-#endif
+  top = top <= 2 ? 2 : top <= 3 ? 3 : top <= 5 ? 5 : 10;   // up to 10: how bad it really is, in the field
   int y0 = DT_CHART_PY;
   #define SY(v) swr_chart_y(v, top)
   for (int g = 2; g < top; g += top > 5 ? 2 : 1) {
@@ -1385,8 +1381,10 @@ static void build_swr_chart(const dt_model_t *m) {
   }
   dt_hdash(DT_CHART_PX, SY(2), DT_CHART_PW, 1, 4, 3, T->two_line);
 #ifdef JDS_CUT
-  dt_hdash(DT_CHART_PX, SY(3), DT_CHART_PW, 1, 2, 3, T->warn);   // JDS: 3:1, as on Antenna Check
-  dt_text(DT_CHART_PX + 4, SY(3) - 13, &dt_font_small, T->warn, DT_LEFT, "3:1");
+  if (top > 3) {                                   // JDS: 3:1, as on Antenna Check, when the scale reaches it
+    dt_hdash(DT_CHART_PX, SY(3), DT_CHART_PW, 1, 2, 3, T->warn);
+    dt_text(DT_CHART_PX + 4, SY(3) - 13, &dt_font_small, T->warn, DT_LEFT, "3:1");
+  }
 #endif
 #if DT_SMALL
   // 2.8": the marker card ends right above the frame. With the scale topping out

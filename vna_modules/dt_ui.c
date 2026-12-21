@@ -629,7 +629,11 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
 // Model building
 //------------------------------------------------------------------------------
 static const char *const dt_menu_notes[] = {
+#ifdef JDS_CUT
+  "Big SWR at your target, best SWR, and how much to cut, for the chosen band.",
+#else
   "Big SWR at your target, best SWR, 2:1 width and a trim hint for the chosen band.",
+#endif
   "Best SWR in every band of a group, one sweep each. Good for multiband antennas.",
   "One frequency, live: SWR, impedance and L or C. For adjusting a tuner, a whip or a match.",
 #ifdef JDS_CUT
@@ -818,7 +822,7 @@ static void dt_build_model(void) {
       else M.items[M_SAVED].value = "none"; }
     M.items[M_SWR].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #ifdef JDS_TRIM_CABLE
-    M.items[M_ADV].value = "choke, H4 cal";        // JDS: no Coax Test; the charts are on the main menu
+    M.items[M_ADV].value = "charts, choke";        // JDS: no Coax Test
 #else
     M.items[M_ADV].value = "charts, coax";
 #endif
@@ -860,11 +864,12 @@ static void dt_build_model(void) {
       all[JDS_A_CAL] = (dt_item_t){0};
       all[JDS_A_CAL].label = "Calibrate in H4";
       all[JDS_A_CAL].value = "Choke, Charts";
+      all[A_SMITH].label = "Charts";              // SWR, Smith, R + jX
       for (int i = 0; i < JDS_NADV; i++) M.items[i] = all[jds_adv[i]];
       M.n_items = JDS_NADV;
       uint8_t a = jds_adv[U.sel < JDS_NADV ? U.sel : 0];
       M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) and Charts use them. Antenna Check uses the setup's, from Calibrate."
-             : dt_adv_notes[a]; }
+             : a == A_SMITH ? dt_menu_notes[M_SWR] : dt_adv_notes[a]; }
 #endif
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");
     break;
@@ -2673,6 +2678,9 @@ static void dt_back(void) {
 #ifdef DT_S21
       if (U.chart == DT_CHART_LOSS) { dt_go(V_ADV, A_LOSS); break; }
 #endif
+#ifdef JDS_TRIM_ADV
+      if (U.chart_adv) { dt_go(V_ADV, A_SMITH); break; }   // JDS: the Charts row
+#endif
       if (U.chart_adv) dt_go(V_ADV, U.chart == DT_CHART_RX ? A_RX : A_SMITH);
       else             dt_go(V_MENU, M_SWR);
       break;
@@ -3087,6 +3095,7 @@ static void dt_select(void) {
 #ifdef JDS_TRIM_ADV
     U.sel = jds_adv[U.sel < JDS_NADV ? U.sel : 0];   // JDS: the row's A_* (dt_go() turns it back into a row)
     if (U.sel == JDS_A_CAL) { dt_go(V_CAL_SETUP, 0); break; }   // JDS: Calibrate in H4
+    if (U.sel == A_SMITH) { U.chart_adv = 1; dt_chart_open(DT_CHART_SWR); break; }   // JDS: Charts, from SWR
 #endif
 #ifndef JDS_TRIM_CABLE
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }

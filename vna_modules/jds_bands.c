@@ -28,7 +28,7 @@ static bool jds_band_kept(int b) {
 // review), Loss / Gain and Filter Check are left off. Rows are counted on screen; DipStick's
 // A_* numbers stay what dt_select() and the charts' way back use.
 #define JDS_A_CAL A_COUNT                       // JDS: DipStick's Calibrate, moved here from the main menu
-static const uint8_t jds_adv[] = {A_CHOKE, JDS_A_CAL};   // Smith and R + jX: on Charts (main menu), CHART key
+static const uint8_t jds_adv[] = {A_SMITH, A_CHOKE, JDS_A_CAL};   // A_SMITH's row is "Charts": SWR, then CHART for Smith, R + jX
 #define JDS_NADV ((int)sizeof jds_adv)
 static uint8_t jds_adv_row(uint8_t a) {            // A_* to its row (0 if it is left off)
   for (int i = 0; i < JDS_NADV; i++) if (jds_adv[i] == a) return (uint8_t)i;
@@ -46,7 +46,7 @@ static uint32_t jds_hidden(uint8_t view) {
   if (view == V_CAL_SETUP) h |= 1u << 2;           // LoRa/33cm
 #endif
 #ifdef JDS_TRIM_CABLE
-  if (view == V_MENU) h |= 1u << M_CABLE;
+  if (view == V_MENU) h |= 1u << M_CABLE | 1u << M_SWR;   // Charts: under Advanced
 #endif
 #ifdef JDS_TRIM_ADV
   if (view == V_MENU) h |= 1u << M_CAL;            // under Advanced: Calibrate in H4
