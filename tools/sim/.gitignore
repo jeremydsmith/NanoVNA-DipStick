@@ -9,3 +9,6 @@ dtl_sim
 storage_test
 storage_test_h4
 import_test
+jds_live
+live_state.bin
+sdcard/

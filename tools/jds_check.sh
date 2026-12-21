@@ -54,6 +54,14 @@ gcc $SAN -DNANOVNA_F303 -Istub -I../.. -I../../vna_modules -o "$B/storage_test_h
 gcc -O1 -w -fpermissive -DNANOVNA_F303 -Istub -I../.. -I../../vna_modules -ffunction-sections -fdata-sections -Wl,--gc-sections \
     -o "$B/import_test" import_test.c -lm && "$B/import_test" | tail -1 || bad import_test
 
+step "JDS: simulated SD card, live simulator (scripted, no window)"
+cd "$ROOT/tools/sim"
+gcc $SAN -o "$B/jds_sdcard_test" jds_sdcard_test.c jds_sdcard.c && "$B/jds_sdcard_test" | tail -1 || bad jds_sdcard_test
+if bash jds_build.sh > "$B/live_build.log" 2>&1; then
+  ./jds_live --fresh --play "feed:2 key:Return key:Return part:open key:Return part:short key:Return part:load key:Return key:F2 key:Return part:antenna ant:1 sweep key:F2 key:Return tap:160,382 sweep:2" \
+    && echo "jds_live: calibrate through RG8X, 10m Antenna Check: ran" || bad "jds_live scripted run"
+else tail -20 "$B/live_build.log"; bad "jds_live build"; fi
+
 step "host unit tests"
 cd "$ROOT"; tools/host_tests.sh 2>&1 | tail -12 || bad host_tests
 

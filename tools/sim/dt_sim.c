@@ -362,7 +362,13 @@ static double complex h4_reading(int col, double f) {
   if (t > 1) t = 1;
   return (h4_raw[k][col] + t * (h4_raw[k + 1][col] - h4_raw[k][col])) + I * (h4_raw[k][col + 1] + t * (h4_raw[k + 1][col + 1] - h4_raw[k][col + 1]));
 }
+// JDS: the interactive simulator (jds_live.c) can put its own PORT 1 world in place of the one
+// here: its antenna, feedline and the H4's error-term maths. cal = 0: the raw reading; cal = 1:
+// corrected by the calibration in use, if one is. Both unset here, so these tests are unchanged.
+static double complex (*jds_port1)(int part, double f, int cal);
+static void (*jds_cal_terms)(void);
 static double complex raw_reading(int part, double f) {
+  if (jds_port1) return jds_port1(part, f, 0);       // JDS
   if (real_h4 && part == PART_OPEN) return h4_reading(1, f);
   if (real_h4 && part == PART_SHORT) return h4_reading(3, f);
   if (real_h4 && part == PART_LOAD) return load_scale * h4_reading(5, f);
@@ -393,7 +399,8 @@ static double nothing_g = 1, stray_g = 1; static int stray_k;
 static void sim_sweep(void) {
   for (int i = 0; i < sweep_points; i++) {
     double f = getFrequency(i);
-    double complex g = (cal_status & CALSTAT_APPLY) ? part_gamma(attached, f) : raw_reading(attached, f);
+    double complex g = jds_port1 ? jds_port1(attached, f, 1) :            // JDS
+                       (cal_status & CALSTAT_APPLY) ? part_gamma(attached, f) : raw_reading(attached, f);
     if (glitch && sweep_points > 50 && (i == 23 || i == 117)) g = -g;   // one-point spikes, as at a generator mode change
     if (attached == PART_NOTHING) g *= stray_k && i % stray_k == stray_k - 1 ? stray_g : nothing_g;
     measured[0][i][0] = creal(g); measured[0][i][1] = cimag(g);
@@ -417,6 +424,7 @@ static void cal_collect(int type) {
   sim_now += 800;
 }
 static void cal_done(void) {
+  if (jds_cal_terms) jds_cal_terms();                // JDS: Ed, Es, Er as main.c's cal_done() makes them
   if ((cal_status & CALSTAT_OPEN) && (cal_status & CALSTAT_SHORT)) { cal_status &= (uint16_t)~(CALSTAT_OPEN | CALSTAT_SHORT); cal_status |= CALSTAT_ES | CALSTAT_ER; }
   if (cal_status & CALSTAT_THRU) {                   // Et = 1 / (the THRU reading), as eterm_calc_et()
     for (int i = 0; i < sweep_points; i++) {
@@ -952,6 +960,7 @@ static void help_fits(const char *what, int view) {
 }
 #endif
 
+#ifndef JDS_LIVE                                     // JDS: jds_live.c includes this file and has its own main()
 int main(int argc, char **argv) {
 #if defined(DT_FV2)
   return dt_sim_fv2();
@@ -3353,3 +3362,4 @@ int main(int argc, char **argv) {
   return fails != 0;
 #endif
 }
+#endif                                               // JDS: JDS_LIVE
