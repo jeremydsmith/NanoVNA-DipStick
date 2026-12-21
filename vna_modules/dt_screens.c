@@ -547,7 +547,7 @@ static int graph_y(float swr) {
 // JDS: the trim summary. Plain lines; "#..." a heading in yellow with a rule; cells split by
 // '\t' go in fixed columns (the history table).
 static void build_jds_sum(const dt_model_t *m) {
-  static const int16_t col[6] = {6, 52, 104, 148, 222, 272};
+  static const int16_t col[6] = {6, 50, 102, 172, 222, 272};
   int y = DT_STATUS_H + 4;
   for (int i = 0; i < m->sum_n && y < DT_KEYS_Y - 15; i++) {
     const char *l = m->sum[i];
@@ -721,13 +721,25 @@ static void build_check(const dt_model_t *m) {
         dt_text(DT_W - 14, y + l2, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
       }
 #ifdef JDS_CUT
-      if (cut) dt_text(DT_W - 14, y + 26, &dt_font_small, m->cut_learned ? T->good : T->muted, DT_RIGHT,
-                       m->cut_learned ? "each leg, learned" : "each leg, estimate");
+      if (cut) dt_text(DT_W - 14, y + 26, &dt_font_small,
+                       m->cut_state == 2 ? T->accent_text : m->cut_learned ? T->good : T->muted, DT_RIGHT,
+                       m->cut_state == 2 ? "cut entered: SAVE" : m->cut_learned ? "each leg, learned" : "each leg, estimate");
 #endif
 #else
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
 #endif
     }
+#endif
+#ifdef JDS_CUT
+  } else if (m->cut_state) {                       // JDS: antenna down (no dip): the trim flow's next step
+    bool e = m->cut_state == 2;
+    if (e) {
+      float c = m->cut_entered < 0 ? -m->cut_entered : m->cut_entered;
+      char *p = cat(b1, m->cut_entered > 0 ? "CUT " : "ADDED "); p = dt_fmt_fixed(p, c, c < 10 ? 1 : 0); cat(p, " cm");
+    } else strcpy(b1, "ENTER CUT");
+    dt_text(18, y + (ah - dt_font_big.height) / 2, &dt_font_big, T->accent_text, DT_LEFT, dt_strdup(b1));
+    dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, e ? "entered, each leg" : "tap after cutting");
+    dt_text(DT_W - 14, y + 21, &dt_font_small, e ? T->accent_text : T->muted, DT_RIGHT, e ? "raise it, then SAVE" : "the last SAVE is before");
 #endif
   } else if (ok) {
 #if DT_SMALL
@@ -746,7 +758,11 @@ static void build_check(const dt_model_t *m) {
 #endif
   }
 #ifdef JDS_TRIM_BW
+#ifdef JDS_CUT
+  if (!m->uncal && !ok && !m->cut_state) ah = 0;   // JDS: nothing to say (no load, no sweep yet): no empty row
+#else
   if (!m->uncal && !ok) ah = 0;                    // JDS: nothing to say (no load, no sweep yet): no empty row
+#endif
   dt_hline(0, y + ah - 1, DT_W, 2, T->border);
   jds_g_y = y + ah + 8;
 #else

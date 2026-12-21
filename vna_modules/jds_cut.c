@@ -2,10 +2,13 @@
  * jds_cut.c - K1KFX fork: the cut calculator on Antenna Check (JDS_CUT).
  *
  * In place of DipStick's "SHORTEN 0.8%", Antenna Check says how much to take off (or add to)
- * each leg: "CUT 1.5 cm". Until a cut has been made on the band it is an estimate from the
- * half-wave rule (a leg is about 7130 / MHz cm, and frequency goes as 1 / length). Tap the
- * line to say what you cut or added: the sweeps after it measure how far the dip moved for
- * that much, and the next suggestion uses what this antenna really does ("learned").
+ * each leg: "CUT 1.5 cm". Until a cut has been learned on the band it is an estimate from the
+ * half-wave rule (a leg is about 7130 / MHz cm, and frequency goes as 1 / length).
+ *
+ * The flow (K1KFX): measure with the antenna up and SAVE (the "before"); lower it and cut;
+ * tap the CUT line and enter what was cut; raise it, measure and SAVE again (the "after").
+ * That SAVE carries the cut, and how far the dip moved for it is the learned rate. Nothing
+ * is learned while the antenna is down: only SAVEs count.
  *
  * The rates are kept per band on the SD card (LOG/RATES.BIN), so they outlast a power-off.
  * Every cut and every SAVE also adds a row to the trim log, LOG/TRIM.CSV (4.7).
@@ -20,16 +23,12 @@ static freq_t dt_kp_value(uint32_t unit);
 
 static struct {
   uint8_t init;                          // the rates have been read from the card
-  int8_t band;                           // the band the last cut was made on
-  uint8_t pending;                       // a cut was entered: learn from the sweeps after it
-  uint8_t agree;                         // sweeps in a row that gave the same rate
-  uint8_t zoom;                          // the view the cut was entered on
-  float cut;                             // cm per leg: > 0 cut, < 0 added
-  float last;                            // the rate the last sweep gave
-  freq_t f0;                             // the dip before it
-  freq_t s0, s1;                         // the sweep then: learn only from the same view
+  int8_t sv_band;                        // the band of the last SAVE with a dip, or -1
+  uint8_t pending;                       // a cut entered since that SAVE: the next SAVE is its "after"
+  float cut;                             // cm per leg since that SAVE: > 0 cut, < 0 added
+  freq_t sv_dip;                         // the dip at that SAVE: the "before"
   float rate[32];                        // MHz per cm of one leg, by band; 0 not learned yet
-} K = {.band = -1};
+} K = {.sv_band = -1};
 
 //------------------------------------------------------------------------------
 // The card: LOG/RATES.BIN (the learned rates) and LOG/TRIM.CSV (the trim log)
@@ -74,28 +73,30 @@ static char *jds_2(char *p, unsigned v) { *p++ = (char)('0' + v / 10 % 10); *p++
 static char *jds_csv_f(char *p, float v, int dec) { if (v < 0) { *p++ = '-'; v = -v; } p = dt_fmt_fixed(p, v, dec); *p++ = ','; return p; }
 static char *jds_csv_s(char *p, const char *s) { while (*s) { *p++ = *s == ',' ? ' ' : *s; s++; } *p++ = ','; return p; }
 
-// The last cuts and SAVEs since power-on, for the trim summary (the card's log keeps them all)
+// The last SAVEs since power-on, each with the cut before it, for the trim summary (the
+// card's log keeps them all)
 #define JDS_HN 12
-typedef struct { uint8_t band, ok; char ev; uint16_t hm; float cut; freq_t dip; uint16_t sd, st; } jds_hist_t;
+typedef struct { uint8_t band, ok; uint16_t hm; float cut, rate; freq_t dip; uint16_t sd, st; } jds_hist_t;
 static jds_hist_t jds_hist[JDS_HN];
 static uint8_t jds_hist_n;                         // entries written, ever (the ring keeps the last JDS_HN)
 static uint16_t jds_swr100(float s) { return s < 99 ? (uint16_t)(s * 100 + 0.5f) : 9900; }
 
-static void jds_hist_add(const char *event, float cut, DWORD t) {
+static void jds_hist_add(float cut, float rate, DWORD t) {
   jds_hist_t *h = &jds_hist[jds_hist_n++ % JDS_HN];
-  h->band = (uint8_t)dt_band; h->ev = event[0]; h->cut = cut; h->hm = (uint16_t)(t >> 5 & 0x7FF);
+  h->band = (uint8_t)dt_band; h->cut = cut; h->rate = rate; h->hm = (uint16_t)(t >> 5 & 0x7FF);
   h->ok = jds_dip_usable();
   h->dip = h->ok ? U.res.f_dip : 0; h->sd = h->ok ? jds_swr100(U.res.swr) : 0; h->st = 0;
   if (h->ok) { float s, r, x; dt_at_freq(jds_check_target(), &s, &r, &x); h->st = jds_swr100(s); }
 }
 
-// One row: when, band, setup, view, what happened, and the reading at that moment
-static void jds_log(const char *event, float cut) {
+// One row per SAVE: when, band, setup, view, the cut since the last SAVE, what it taught, and
+// the reading
+static void jds_log(const char *event, float cut, float rate) {
   if (dt_band < 0) return;
-  jds_hist_add(event, cut, jds_now());
+  jds_hist_add(cut, rate, jds_now());
   if (!jds_mount()) return;
-  static const char head[] = "date,time,band,setup,view,event,cut_cm_per_leg,dip_mhz,swr_at_dip,r_ohm,x_ohm,"
-                             "target_mhz,target,swr_at_target,calibration\r\n";
+  static const char head[] = "date,time,band,setup,view,event,cut_cm_per_leg,learned_khz_per_cm,dip_mhz,swr_at_dip,"
+                             "r_ohm,x_ohm,target_mhz,target,swr_at_target,calibration\r\n";
   static char b[200];                              // (review) static: off the UI thread's stack
   char *p = b;
   FILINFO fi;
@@ -110,6 +111,7 @@ static void jds_log(const char *event, float cut) {
   p = jds_csv_s(p, jds_zoom ? "BAND" : "WIDE");
   p = jds_csv_s(p, event);
   if (cut != 0) p = jds_csv_f(p, cut, 1); else *p++ = ',';
+  if (rate != 0) p = jds_csv_f(p, rate * 1000, 1); else *p++ = ',';
   bool ok = jds_dip_usable();
   freq_t tg = jds_check_target();
   if (ok) {
@@ -150,33 +152,14 @@ static bool jds_dip_usable(void) {
          !(U.res.flags & (DTM_OPEN | DTM_FLAT | DTM_DIP_BELOW | DTM_DIP_ABOVE));
 }
 
-// The sweeps after a cut: how far the dip has moved for it. Learned once (review), when two
-// sweeps in a row agree within 10%, on the view the cut was entered on, and the dip moved at
-// least three sweep steps; then kept on the card. A reading far from what a wire antenna
-// does (the antenna still down, the dip not moved yet) is not learned from.
-static void jds_cut_learn(void) {
-  if (!K.pending || K.band != dt_band || dt_band < 0 || dt_band >= 32 || !jds_dip_usable()) return;
-  if (K.zoom != jds_zoom || frequency0 != K.s0 || frequency1 != K.s1) return;
-  float df = ((float)U.res.f_dip - (float)K.f0) / 1e6f;
-  float step = sweep_points > 1 ? (float)(frequency1 - frequency0) / (sweep_points - 1) / 1e6f : 0;
-  float r = df / K.cut;
-  if (step <= 0 || (df < 0 ? -df : df) < 3 * step || !jds_rate_sane(dt_band, r)) { K.agree = 0; return; }
-  float d = r - K.last;
-  if (K.agree && (d < 0 ? -d : d) <= 0.1f * (r < 0 ? -r : r)) {
-    K.rate[dt_band] = (r + K.last) / 2;
-    K.pending = 0;
-    jds_rates_write();
-    return;
-  }
-  K.last = r; K.agree = 1;
-}
-
-
-// Tap the CUT line: the keypad, with the suggestion in it
+// Tap the CUT line: the keypad, with the suggestion in it. Works with the antenna down
+// (no dip) once a SAVE on this band is there to be the "before".
 static void jds_cut_open(void) {
-  if (!jds_dip_usable() || dt_band < 0) return;
-  bool l;
-  float cm = jds_cut_cm(U.res.f_dip, jds_check_target(), &l);
+  if (dt_band < 0) return;
+  bool live = jds_dip_usable(), sv = K.sv_band == dt_band, l;
+  if (!live && !sv) return;
+  float cm = jds_cut_cm(live ? U.res.f_dip : K.sv_dip, jds_check_target(), &l);
+  if (K.pending && sv) cm = K.cut;                 // already entered: show it, to change
   if (cm < 0) cm = -cm;
   if (cm > 999) cm = 999;
   dt_fmt_fixed(U.kp, cm, 1);
@@ -184,25 +167,39 @@ static void jds_cut_open(void) {
   dt_go(V_KEYPAD, 0);
 }
 
-// CUT (dir 1) or ADDED (dir -1) on the keypad
+// CUT (dir 1) or ADDED (dir -1) on the keypad: the cut since the last SAVE (typing it again
+// replaces it)
 static void jds_cut_enter(int dir) {
   freq_t mm = dt_kp_value(10);
   if (!mm || mm > 2000) { U.kp_err = "From 0.1 to 200 cm"; U.dirty = true; return; }
-  K.band = dt_band; K.f0 = U.res.f_dip; K.cut = dir * (mm / 10.0f);
-  K.pending = mm >= 5;                             // (review) under 0.5 cm the dip barely moves: nothing to learn
-  K.agree = 0; K.zoom = jds_zoom; K.s0 = frequency0; K.s1 = frequency1;
-  jds_log(dir > 0 ? "CUT" : "ADDED", K.cut);
+  if (K.sv_band != dt_band) { U.kp_err = "SAVE first, antenna up: the before"; U.dirty = true; return; }
+  K.cut = dir * (mm / 10.0f); K.pending = 1;
   dt_go(V_CHECK, 0);
 }
 
-// SAVE on Antenna Check: a row in the trim log (DipStick keeps its own saved result too)
+// SAVE on Antenna Check (DipStick keeps its own saved result too). With a cut entered since
+// the last SAVE, this is its "after": the dip's move for it is learned. Then this SAVE is the
+// next cut's "before".
 static void jds_log_save(void) {
-  jds_log("SAVE", 0);
+  bool live = jds_dip_usable(), after = K.pending && K.sv_band == dt_band && live;
+  float rate = 0, cut = after ? K.cut : 0;
+  if (after) {
+    float df = ((float)U.res.f_dip - (float)K.sv_dip) / 1e6f, r = df / K.cut;
+    float step = sweep_points > 1 ? (float)(frequency1 - frequency0) / (sweep_points - 1) / 1e6f : 0;
+    // under 0.5 cm or three sweep steps the move is mostly noise; far off a wire antenna's: not learned
+    if ((K.cut < 0 ? -K.cut : K.cut) >= 0.5f && (df < 0 ? -df : df) >= 3 * step && jds_rate_sane(dt_band, r)) {
+      if (!K.init) jds_rates_read();
+      K.rate[dt_band] = rate = r;
+      jds_rates_write();
+    }
+  }
+  jds_log("SAVE", cut, rate);
+  if (live) { K.sv_band = dt_band; K.sv_dip = U.res.f_dip; K.pending = 0; K.cut = 0; }
 }
 
 //------------------------------------------------------------------------------
 // Trim summary: everything about this band's trimming on one screen, for a photo to
-// analyse elsewhere (tap the big SWR on Antenna Check)
+// analyse elsewhere (Saved Results, SUMMARY)
 //------------------------------------------------------------------------------
 static char jds_sb[1100];
 static char *jds_sp;
@@ -252,8 +249,13 @@ static void jds_sum_model(void) {
     jds_end(l);
   } else { l = jds_begin(); jds_put("No dip in this sweep"); jds_end(l); }
 
-  l = jds_begin(); jds_put("#CUTS AND SAVES, "); jds_put(dt_bands[b].name); jds_end(l);
-  l = jds_begin(); jds_put("time\tevent\tcm\tdip MHz\tSWR dip\tSWR tgt"); jds_end(l);
+  if (K.pending && K.sv_band == b) {
+    l = jds_begin(); jds_put(K.cut > 0 ? "Entered: CUT " : "Entered: ADDED "); jds_num(K.cut < 0 ? -K.cut : K.cut, 1);
+    jds_put(" cm/leg, not SAVEd yet"); jds_end(l);
+  }
+
+  l = jds_begin(); jds_put("#SAVES, "); jds_put(dt_bands[b].name); jds_put(" (leg cm: - cut, + added)"); jds_end(l);
+  l = jds_begin(); jds_put("time\tleg cm\tdip MHz\tSWR dip\tSWR tgt\tkHz/cm"); jds_end(l);
   int n = jds_hist_n < JDS_HN ? jds_hist_n : JDS_HN, rows = 0;
   for (int i = 0; i < n; i++) {
     jds_hist_t *h = &jds_hist[(jds_hist_n - n + i) % JDS_HN];
@@ -263,14 +265,16 @@ static void jds_sum_model(void) {
     char t[6] = {(char)('0' + (h->hm >> 6) / 10), (char)('0' + (h->hm >> 6) % 10), ':',
                  (char)('0' + (h->hm & 63) / 10), (char)('0' + (h->hm & 63) % 10), 0};
     jds_put(t); jds_put("\t");
-    jds_put(h->ev == 'C' ? "CUT" : h->ev == 'A' ? "ADDED" : "SAVE"); jds_put("\t");
-    if (h->ev == 'S') jds_put("-"); else jds_num(h->cut < 0 ? -h->cut : h->cut, 1);
+    if (h->cut == 0) jds_put("-"); else { jds_put(h->cut > 0 ? "-" : "+"); jds_num(h->cut < 0 ? -h->cut : h->cut, 1); }
     jds_put("\t");
-    if (h->ok) { jds_num(h->dip / 1e6f, 4); jds_put("\t"); jds_num(h->sd / 100.0f, 2); jds_put("\t"); jds_num(h->st / 100.0f, 2); }
+    if (h->ok) {
+      jds_num(h->dip / 1e6f, 4); jds_put("\t"); jds_num(h->sd / 100.0f, 2); jds_put("\t"); jds_num(h->st / 100.0f, 2);
+      jds_put("\t"); if (h->rate != 0) jds_num(h->rate * 1000, 1); else jds_put("-");
+    }
     else jds_put("no dip");
     jds_end(l);
   }
-  if (!rows) { l = jds_begin(); jds_put("None yet: tap the CUT line after a cut, or SAVE"); jds_end(l); }
+  if (!rows) { l = jds_begin(); jds_put("None yet: SAVE, cut, enter it, SAVE"); jds_end(l); }
   l = jds_begin(); jds_put("#"); jds_put(dt_bands[b].name); jds_put(" DipStick K1KFX, take a photo"); jds_end(l);
   dt_set_keys("BACK", NULL, NULL, NULL);
 }

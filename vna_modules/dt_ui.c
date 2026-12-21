@@ -912,6 +912,10 @@ static void dt_build_model(void) {
     M.axis = jds_zoom ? "MHz " MDOT " BAND" : JDS_ON && dt_band >= 0 && jds_hf(dt_band) ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE";
 #endif
     M.zoom = jds_zoom;
+#ifdef JDS_CUT
+    M.cut_state = K.sv_band == dt_band && dt_band >= 0 ? (K.pending ? 2 : 1) : 0;   // JDS: where the trim flow is
+    M.cut_entered = K.cut;
+#endif
 #else
     dt_set_keys("MENU", DT_KEY_DOWN, ref ? "CLEAR" : "BAND", DT_KEY_UP);
 #endif
@@ -938,7 +942,6 @@ static void dt_build_model(void) {
       M.flags = U.res.flags; M.swr = U.res.swr; M.r = U.res.r; M.x = U.res.x;
       M.f_dip = U.res.f_dip; M.bw = U.res.bw_hi - U.res.bw_lo;
 #ifdef JDS_CUT
-      jds_cut_learn();                             // JDS: what the last cut did
       if (jds_dip_usable()) { bool l; M.cut_cm = jds_cut_cm(U.res.f_dip, M.target, &l); M.cut_learned = l; }
 #endif
       dt_at_freq(M.target, &M.t_swr, &M.t_r, &M.t_x);

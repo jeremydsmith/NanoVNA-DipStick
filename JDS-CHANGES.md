@@ -272,7 +272,26 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - BACK returns to Saved Results.
 - Cost: about 2.6 KB of flash, 1.5 KB of RAM (text buffer and history).
 
-Part A free now: 14,136 bytes. Fixed RAM: 26,640 of 32,768. Fixed RAM: 24,960 of 32,768.
+### Trim flow: SAVE before, SAVE after
+
+- The flow is: antenna up, measure, SAVE (the "before"); lower it and cut;
+  tap the CUT line and enter the cut; raise it, measure, SAVE (the "after").
+  That SAVE carries the cut, and the dip's move for it is the learned rate.
+  Nothing is learned from sweeps any more, so an antenna lying on the ground
+  can't teach a wrong rate.
+- With no dip (antenna down) the CUT line still shows, once a SAVE on the
+  band exists: "ENTER CUT, tap after cutting", then "CUT 4.0 cm, entered,
+  raise it, then SAVE". With a dip and a cut entered, its third line says
+  "cut entered: SAVE". Entering a cut with no SAVE on the band asks for one
+  first. Typing it again replaces it.
+- LOG/TRIM.CSV has one row per SAVE (no rows for entries), with the cut
+  before it and a new column, learned_khz_per_cm. Start a fresh card log:
+  the columns changed.
+- The trim summary's table is the SAVEs: time, leg cm (- cut, + added), dip,
+  SWR at dip and at target, kHz/cm learned. A cut entered but not yet saved
+  shows above it.
+
+Part A free now: 13,432 bytes. Fixed RAM: 26,632 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

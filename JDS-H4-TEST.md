@@ -94,15 +94,20 @@ Compare with stock DipStick on the same unit, if you have notes from it:
 
 ## 7. Trim with the cut calculator
 
-1. Tap the CUT line, enter what you really cut, then CUT.
-2. Re-measure. Is the new dip where the estimate said, within about 20%?
-3. Re-measure twice more without touching it: after two steady sweeps the
-   line says "learned". Cut again; it should land closer.
-4. Switch off and on. It still says "learned" (rate kept on the card).
-5. After step 7, type `dtstack` in a serial terminal (if you use one): the
-   stack still has room left.
-6. On the PC, open `LOG/TRIM.CSV` in a spreadsheet. Check there is one row
-   per cut and per SAVE, and that the date and time come from the H4's clock.
+1. Antenna up: measure, then SAVE (the "before"). Note the suggested cut.
+2. Lower it: the CUT line reads ENTER CUT. Cut the legs.
+3. Tap ENTER CUT, type what you cut per leg, press CUT. It reads
+   "CUT x.x cm, raise it, then SAVE".
+4. Raise it, let the reading settle, SAVE (the "after"). Is the new dip
+   where the estimate said, within about 20%? The CUT line now says
+   "learned".
+5. Repeat once; the second suggestion should land closer.
+6. Switch off and on. It still says "learned" (rate kept on the card).
+7. Saved Results, SUMMARY: photograph it. Each SAVE has a row with the cut
+   before it and the rate it taught.
+8. If you use a serial terminal: type `dtstack`. The stack still has room.
+9. On the PC, open `LOG/TRIM.CSV` in a spreadsheet: one row per SAVE, with
+   the cut before it and the date and time from the H4's clock.
 
 ## 8. Things that must still be safe
 
