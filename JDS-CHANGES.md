@@ -104,7 +104,18 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - In the BAND view a dip off the band says "dip is outside the band: WIDE".
 - Cost: 868 bytes of part A, 24 bytes of RAM.
 
-Part A free now: 19,776 bytes. Fixed RAM: 24,792 of 32,768.
+### MODE: BAND, SPLIT, DATA, VOICE (US General class)
+
+- `jds_mode_hz()` (`jds_sdcal.h`) replaces the per-band targets and
+  DipStick's world band-plan targets: BAND is the band's true centre; SPLIT
+  the CW/data to phone edge; DATA the middle of the CW/data segment; VOICE the
+  middle of the phone segment. 30m has DATA only; 2m and 70cm BAND only;
+  GMRS VOICE is 462.600. CW, DIGITAL, SSB, AM and FM are gone from the list.
+- The line beside SHORTEN / LENGTHEN reads "below center 28.850", "below
+  SPLIT 28.300", or "below target ..." for a typed or nudged target.
+- Freed 1,420 bytes (DipStick's region tables are no longer linked).
+
+Part A free now: 21,196 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

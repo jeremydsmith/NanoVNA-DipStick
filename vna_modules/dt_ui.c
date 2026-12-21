@@ -881,6 +881,10 @@ static void dt_build_model(void) {
     M.f0 = frequency0; M.f1 = frequency1;
     M.target = dt_target_freq ? dt_target_freq : get_sweep_frequency(ST_CENTER);
     M.mode = dt_band >= 0 ? dt_mode_name(dt_mode) : NULL;
+#ifdef JDS_TARGETS
+    M.tname = dt_band < 0 || M.target != dt_mode_target(dt_band, dt_mode) ? "target"   // JDS: typed or nudged
+            : dt_mode == DT_MODE_BAND ? "center" : M.mode;
+#endif
     if (dt_band >= 0) { M.band_lo = dt_band_lo(dt_band); M.band_hi = dt_band_hi(dt_band); }
     if (U.have) {
       M.flags = U.res.flags; M.swr = U.res.swr; M.r = U.res.r; M.x = U.res.x;

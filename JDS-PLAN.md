@@ -71,6 +71,8 @@ is made by this firmware, so it knows exactly what each file holds.
   its width) for the last trims. BAND views have their own calibration; HF WIDE
   views share HF-W.cal (interpolated, marked ROUGH); 2m/70cm/GMRS each have a
   -W.cal. Batch Calibrate makes them all in its three passes.
+- MODE (decided 2026-12-21): BAND (centre), SPLIT, DATA, VOICE from the US
+  General class band plan; replaces the per-band targets.
 - **(R) The sweep and its calibration cover exactly the same range** (band ±
   margin, the same points), so the normal view uses calibrated points directly
   and nothing is interpolated.

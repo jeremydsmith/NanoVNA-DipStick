@@ -187,9 +187,15 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
   },
 };
 
+#ifdef JDS_TARGETS
+static const char *const dt_mode_names[DT_MODE_COUNT] = {   // JDS: see jds_mode_hz()
+  "BAND", "SPLIT", "DATA", "VOICE", "AM", "FM"
+};
+#else
 static const char *const dt_mode_names[DT_MODE_COUNT] = {
   "BAND", "CW", "DIGITAL", "SSB", "AM", "FM"
 };
+#endif
 static const char *const dt_itu_names[4] = { "Region 2", "Region 1", "Region 2", "Region 3" };
 
 const char *dt_mode_name(int mode) {
@@ -245,11 +251,11 @@ void dt_itu_apply(int region) {
 
 freq_t dt_mode_target(int band, int mode) {
   if (band < 0 || band >= DT_BANDS_ALL) return 0;
-#ifdef JDS_TARGETS
-  if ((mode <= DT_MODE_BAND || mode >= DT_MODE_COUNT) && jds_target(band)) return jds_target(band);   // JDS
-#endif
   if (mode <= DT_MODE_BAND || mode >= DT_MODE_COUNT)
     return dt_band_center(band);
+#ifdef JDS_TARGETS
+  return jds_mode_hz(band, mode);                  // JDS: SPLIT, DATA, VOICE (General class); 0 skips it
+#endif
 #ifdef DT_CUSTOM_RANGE
   if (band == DT_BAND_CUSTOM) return 0;            // a typed range has no band plan: its middle only
 #endif

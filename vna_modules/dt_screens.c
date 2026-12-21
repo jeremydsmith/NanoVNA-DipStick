@@ -605,7 +605,7 @@ static void build_check(const dt_model_t *m) {
 #ifdef JDS_TARGETS
       {                                            // JDS: name the target: "below SSB 28.300" (BAND: "below target 28.300")
         char *q = cat(b2, dir < 0 ? "below " : "above ");
-        q = cat(q, m->mode && strcmp(m->mode, "BAND") ? m->mode : "target");
+        q = cat(q, m->tname ? m->tname : "target");
         *q++ = ' ';
         dt_fmt_fixed(q, m->target / 1e6f, m->target >= 100000000u ? 2 : 3);
         dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));

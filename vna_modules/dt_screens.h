@@ -104,6 +104,9 @@ typedef struct {
   const char *axis;                 // JDS: the chart's unit line, with the view ("MHz . BAND")
   uint8_t zoom;                     // JDS: the BAND view is on
 #endif
+#ifdef JDS_TARGETS
+  const char *tname;                // JDS: what TARGET is: "center", "SPLIT", ..., or "target" (typed)
+#endif
   int8_t cal;                  // 1 ok, 2 starter (approximate), 0 none, -1 not shown
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use
