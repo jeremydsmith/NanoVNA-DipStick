@@ -319,7 +319,12 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   A rate is only learned within 3x of the estimate (it was 5x).
 - The trim summary no longer has the "take a photo" line at the bottom.
 
-Part A free now: 11,512 bytes. Fixed RAM: 26,656 of 32,768. Fixed RAM: 24,960 of 32,768.
+- SAVE finds the dip: if it is off an edge of the view, SAVE slides the view
+  that way a quarter at a time (as far as the calibration reaches), the axis
+  line saying FINDING THE DIP, then saves (and asks) as usual. Any key or tap
+  stops it. If the dip is beyond the calibration it saves with no dip.
+
+Part A free now: 11,376 bytes. Fixed RAM: 26,656 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

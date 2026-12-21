@@ -918,6 +918,7 @@ static void dt_build_model(void) {
       char *p = dt_cat(sv, "SAVED #"); *dt_fmt_uint(p, jds_saved_no) = 0;
       M.axis = sv;
     }
+    if (jds_hunt) M.axis = "FINDING THE DIP " MDOT " SAVE NEXT";
     M.cut_state = K.sv_band == dt_band && dt_band >= 0 ? (K.pending ? 2 : 1) : 0;   // JDS: where the trim flow is
     M.cut_entered = JDS_U(K.cut); M.cut_unit = jds_in ? " in" : " cm";
 #endif
@@ -1626,6 +1627,9 @@ bool dt_ui_draw(uint16_t redraw) {
     dt_analyze(&U.res);
     U.have = true;
     if (U.view == V_CHECK || U.view == V_CHART) U.dirty = true;
+#ifdef JDS_CUT
+    jds_hunt_step();                               // JDS: SAVE sliding the view to the dip
+#endif
     // Save the band picked with the arrows once it has stayed for 5 s, so
     // stepping through several bands is one flash write, not one per press
     if (U.band_save && dt_band >= 0 && chVTGetSystemTimeX() - U.band_time >= MS2ST(5000)) {
@@ -3350,7 +3354,7 @@ static void dt_move(int dir) {
 // Soft key k pressed on the current view
 static void dt_key(int k) {
 #ifdef JDS_CUT
-  jds_saved_no = 0;                                // JDS: "SAVED #n" until the next key
+  jds_saved_no = 0; jds_hunt = 0;                  // JDS: "SAVED #n" until the next key; stops a dip hunt
 #endif
   switch (U.view) {
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
@@ -3608,7 +3612,7 @@ static void dt_help_open(void) {
 
 static void dt_touch(int lx, int ly) {
 #ifdef JDS_CUT
-  jds_saved_no = 0;                                // JDS: or tap
+  jds_saved_no = 0; jds_hunt = 0;                  // JDS: or tap
 #endif
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);

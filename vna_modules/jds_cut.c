@@ -257,7 +257,35 @@ static void jds_save_finish(void) {
   U.del_armed = 0;
   dt_go(V_CHECK, 0);
 }
+// SAVE with the dip off an edge of the view first slides the view that way, a quarter at a
+// time and as far as the calibration reaches, until the dip is in it; then saves as usual.
+// Any key or tap stops it. If the dip can't be reached it saves without one.
+static int8_t jds_hunt;                            // -1 sliding down, 1 up, 0 not
+static uint8_t jds_hunt_n;
+static int jds_dip_side(void) {
+  if (!U.have || !(U.res.flags & DTM_VALID)) return 0;
+  return U.res.flags & DTM_DIP_BELOW ? -1 : U.res.flags & DTM_DIP_ABOVE ? 1 : 0;
+}
+static bool jds_hunt_slide(void) {                 // false: the calibration's edge, no further
+  freq_t f0 = frequency0;
+  jds_pan(jds_hunt);
+  return frequency0 != f0;
+}
+static void jds_save(void);
+static void jds_hunt_step(void) {                  // after each sweep while hunting
+  if (!jds_hunt) return;
+  if (U.view != V_CHECK) { jds_hunt = 0; return; }
+  if (jds_dip_side() == jds_hunt && ++jds_hunt_n < 40 && jds_hunt_slide()) return;
+  jds_hunt = 2;                                   // done: save what is there now (2: don't hunt again)
+  jds_save();
+}
 static void jds_save(void) {
+  if (jds_hunt == 2) jds_hunt = 0;                 // the hunt's own SAVE
+  else if (dt_band >= 0 && jds_dip_side()) {
+    jds_hunt = (int8_t)jds_dip_side(); jds_hunt_n = 0;
+    if (jds_hunt_slide()) { U.dirty = true; return; }
+    jds_hunt = 0;                                  // at the calibration's edge already
+  }
   if (dt_band >= 0 && K.sv_band == dt_band) {      // asked after every SAVE but the band's first
     if (!K.pending) { jds_kp_open(JDS_KP_SAVE); return; }
     int ww = jds_wrong_way(K.cut);                 // entered while down, and the dip went the other way: ask
