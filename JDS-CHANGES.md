@@ -64,7 +64,17 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   sweeps a LoRa calibration.
 - Cost: 240 bytes of part A.
 
-Part A free now: 9,060 bytes.
+### Cable Check and Coax Test removed
+
+- `JDS_TRIM_CABLE`: Cable Check (main menu) and Coax Test (Advanced) are
+  compiled out: their screens, measurements and keys in `dt_ui.c` and
+  `dt_screens.c`, each block inside `#ifndef JDS_TRIM_CABLE`. Cable Check only
+  used Built-in calibrations, and the RigExpert review notes Coax Test is not a
+  real TDR. The main menu hides the row (`jds_hidden_row()` in `jds_bands.c`,
+  which also hides Calibrate's LoRa/33cm row); DipStick's M_* numbers stay.
+- Freed: 11,648 bytes of part A, 752 bytes of RAM.
+
+Part A free now: 20,708 bytes. Fixed RAM: 24,768 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

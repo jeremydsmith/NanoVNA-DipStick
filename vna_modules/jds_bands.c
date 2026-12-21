@@ -1,4 +1,4 @@
-// JDS: K1KFX's band lists and Advanced menu (JDS-PLAN.md 4.0). Included by
+// JDS: K1KFX's band lists, hidden rows and Advanced menu (JDS-PLAN.md 4.0). Included by
 // dt_ui.c after dt_groups. Only the lists change: every band stays in
 // dt_bands[] (saved results and the power-on band are stored by its index).
 #ifdef JDS_BANDS
@@ -14,13 +14,6 @@ static const struct { const char *name, *span; const uint8_t *b; uint8_t n; } jd
 #define DT_GSPAN(g)    jds_groups[g].span
 #define DT_GN(g)       jds_groups[g].n
 #define DT_GBAND(g, i) jds_groups[g].b[i]
-
-// Calibrate: the LoRa/33cm preset is left off. DipStick's U.sel stays the preset's number;
-// the screen draws one row fewer and highlights the row it is on.
-#define JDS_CAL_HIDDEN 2
-#define JDS_CAL_COMPACT() do { \
-    for (int i_ = JDS_CAL_HIDDEN; i_ + 1 < M.n_items; i_++) M.items[i_] = M.items[i_ + 1]; \
-    M.n_items--; if (M.sel > JDS_CAL_HIDDEN) M.sel--; } while (0)
 
 // A band in the lists above (BAND up and down on Antenna Check steps through these only)
 static bool jds_band_kept(int b) {
@@ -41,3 +34,21 @@ static uint8_t jds_adv_row(uint8_t a) {            // A_* to its row (0 if it is
   return 0;
 }
 #endif
+
+// A row left off a list: Calibrate's LoRa/33cm preset, the main menu's Cable Check. DipStick's
+// U.sel keeps its own numbering (the preset, the M_* entry); the screen draws one row fewer,
+// moving skips it and a tap on a row below it counts one further down.
+static int jds_hidden_row(uint8_t view) {
+#ifdef JDS_BANDS
+  if (view == V_CAL_SETUP) return 2;               // LoRa/33cm
+#endif
+#ifdef JDS_TRIM_CABLE
+  if (view == V_MENU) return M_CABLE;
+#endif
+  (void)view;
+  return -1;
+}
+#define JDS_HIDE_ROW() do { int h_ = jds_hidden_row(U.view); \
+    if (h_ < 0 || h_ >= M.n_items) break; \
+    for (int i_ = h_; i_ + 1 < M.n_items; i_++) M.items[i_] = M.items[i_ + 1]; \
+    M.n_items--; if (M.sel > h_ && M.sel != 0xFF) M.sel--; } while (0)

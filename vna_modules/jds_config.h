@@ -11,6 +11,7 @@
 #define JDS_TRIM_HELP         // the help pages (and the "?" on titles)
 #define JDS_TRIM_STARS        // the SWR stars (Choke Check keeps its rating squares)
 #define JDS_TRIM_QR           // the QR codes on the About screen
+#define JDS_TRIM_CABLE        // Cable Check and Coax Test (code and menu row)
 #define JDS_TRIM_PORT_ARROW   // the "PORT 1, top right" arrow on calibration steps: words only (Settings > Screen can flip the H4)
 
 // JDS features

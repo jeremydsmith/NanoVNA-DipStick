@@ -1557,6 +1557,7 @@ static void build_filter(const dt_model_t *m) {
 }
 #endif
 
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
 //------------------------------------------------------------------------------
 // Cable Check
 //------------------------------------------------------------------------------
@@ -1750,6 +1751,7 @@ static void build_cable(const dt_model_t *m) {
   soft_keys(m);
 }
 
+#endif // JDS: JDS_TRIM_CABLE
 
 //------------------------------------------------------------------------------
 // Help: paragraphs of m->note, split at '\n'
@@ -1876,6 +1878,7 @@ static void build_keypad(const dt_model_t *m) {
   }
 }
 
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
 // Coax Test: the real length (optional), then the far end open, then shorted;
 // the results card shows Z0 big, with VF and delay under it
 static void build_coaxt(const dt_model_t *m) {
@@ -1946,6 +1949,7 @@ static void build_coaxt(const dt_model_t *m) {
   soft_keys(m);
 }
 
+#endif // JDS: JDS_TRIM_CABLE
 //------------------------------------------------------------------------------
 void dt_screen_build(const dt_model_t *m) {
   T = &dt_themes[m->theme < DT_THEME_COUNT ? m->theme : 0];
@@ -1964,9 +1968,13 @@ void dt_screen_build(const dt_model_t *m) {
     case DT_SCR_TUNE:     status_bar(m); build_tune(m); soft_keys(m); break;
     case DT_SCR_KEYPAD:   status_bar(m); build_keypad(m); soft_keys(m); break;
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
+#ifndef JDS_TRIM_CABLE
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;
+#endif
     case DT_SCR_HELP:     status_bar(m); build_help(m); break;
+#ifndef JDS_TRIM_CABLE
     case DT_SCR_COAXT:    status_bar(m); build_coaxt(m); break;
+#endif
 #ifdef DT_S21
     case DT_SCR_FILTER:   status_bar(m); build_filter(m); break;
 #endif

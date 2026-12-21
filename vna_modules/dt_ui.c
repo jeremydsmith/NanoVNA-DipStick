@@ -62,6 +62,7 @@ static const struct { const char *name; float vf; } dt_coax[] = {
 #define DT_COAX_COUNT ((int)(sizeof dt_coax / sizeof dt_coax[0]))
 #define DT_VF_MIN 30                 // custom velocity factor: 0.30 or more (real coax is about 0.60-0.95)
 static int dt_vf_on(void) { return (DT_CFG_FLAGS & DT_FLAG_VF_CUSTOM) != 0; }
+#ifndef JDS_TRIM_CABLE                             // JDS: only Cable Check reads it
 static int dt_vf_hh(void) {          // 0-99, only meaningful while dt_vf_on()
   int v = (DT_CFG_THEME >> 4) & 0x0F;
   if (DT_CFG_FLAGS & DT_FLAG_VF_B4) v |= 0x10;
@@ -69,6 +70,7 @@ static int dt_vf_hh(void) {          // 0-99, only meaningful while dt_vf_on()
   if (DT_CFG_BAND & 0x40) v |= 0x40;
   return v > 99 ? 99 : v;
 }
+#endif
 static char *dt_cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
 // Cable Check loss table: one frequency per band
@@ -395,12 +397,12 @@ static const char *dt_cal_label(int slot, int b) {
 
 static void dt_tune_leave(void);
 static int dt_sd_restore(uint8_t mark);
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
+#endif // JDS: JDS_TRIM_CABLE
 static void dt_go(uint8_t view, uint8_t sel) {
-#ifdef JDS_BANDS
-  if (view == V_CAL_SETUP && sel == JDS_CAL_HIDDEN) sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;   // JDS: never the hidden LoRa/33cm row
-#endif
+  if (sel == jds_hidden_row(view)) sel = view == V_CAL_SETUP && dt_band >= 0 ? DT_CAL_PRESETS : 0;   // JDS: never a hidden row
 #ifdef JDS_TRIM_ADV
   if (view == V_ADV) sel = jds_adv_row(sel);       // JDS: DipStick names an A_* row; on screen it is counted
 #endif
@@ -799,7 +801,11 @@ static void dt_build_model(void) {
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, " saved"); M.items[M_SAVED].value = cnt; }
       else M.items[M_SAVED].value = "none"; }
     M.items[M_SWR].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+#ifdef JDS_TRIM_CABLE
+    M.items[M_ADV].value = "charts, choke";        // JDS: no Coax Test
+#else
     M.items[M_ADV].value = "charts, coax";
+#endif
     M.items[M_CAL].value = !any_cal ? "START HERE" : dt_cal_state() == 1 ? "OK" : "NEEDED";
     M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
     M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
@@ -814,6 +820,7 @@ static void dt_build_model(void) {
 #ifdef JDS_SETUPS
     jds_menu_model();                              // JDS: Setup and Batch Calibrate rows
 #endif
+    JDS_HIDE_ROW();                                // JDS: no Cable Check row
     dt_set_keys("BACK", "UP", "DOWN", "OPEN");
     break;
   }
@@ -979,9 +986,7 @@ static void dt_build_model(void) {
       M.items[U.sel].value = "press again"; M.items[U.sel].value_warn = 1;
       M.note = dt_cal_warn;
     }
-#ifdef JDS_BANDS
-    JDS_CAL_COMPACT();                             // JDS: no LoRa/33cm row
-#endif
+    JDS_HIDE_ROW();                                // JDS: no LoRa/33cm row
     dt_set_keys("MENU", "UP", "DOWN", "START");
 #ifdef DT_CAL_EVERYTHING
     if (!U.cal_armed && dt_cal_row_slot(U.sel) >= 0) {   // a calibration to remove: CLEAR, twice
@@ -1306,6 +1311,7 @@ static void dt_build_model(void) {
     break;
   }
 #endif
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_CABLE: {
     // The list previews length from the highlighted cable. Otherwise a saved
     // custom velocity factor wins over the named coax.
@@ -1387,6 +1393,7 @@ static void dt_build_model(void) {
     dt_set_keys("BACK", NULL, NULL, NULL);
     break;
   }
+#endif // JDS: JDS_TRIM_CABLE
   case V_KEYPAD:
     M.screen = DT_SCR_KEYPAD; M.title = U.kp_target ? "ENTER TARGET" : "ENTER FREQUENCY";
     M.kp_text = U.kp;
@@ -1957,6 +1964,7 @@ static void dt_multi_reset(void) {
   for (int i = 0; i < U.multi_n; i++) U.multi_state[i] = 0;
 }
 
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
 //------------------------------------------------------------------------------
 // Cable Check: sweep with the HF calibration (long cables, loss at 28 MHz), with
 // the VHF/UHF one for short cables (finer) and loss at 146 MHz, and with the
@@ -2125,6 +2133,7 @@ static void dt_vf_nudge(int dir) {
   U.dirty = true;
 }
 
+#endif // JDS: JDS_TRIM_CABLE
 static void dt_multi_scan(void) {
   int first = dt_groups[U.multi_group].first;
   int loaded = -1;
@@ -2489,6 +2498,7 @@ static int dt_list_len(void) {
   return 0;
 }
 
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
 //------------------------------------------------------------------------------
 // Coax Test (measurement shared with DipStick Lite, in dt_analyzer.c)
 //------------------------------------------------------------------------------
@@ -2545,6 +2555,7 @@ static void dt_cx_use_vf(void) {
   dt_go(V_CABLE, 0);
 }
 
+#endif // JDS: JDS_TRIM_CABLE
 static void dt_open_check(void);
 static void dt_back(void) {
   switch (U.view) {
@@ -2598,15 +2609,19 @@ static void dt_back(void) {
     case V_CHOKE:     dt_go(V_ADV, A_CHOKE); break;
 #endif
     case V_ADV:       dt_go(V_MENU, M_ADV); break;
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
     case V_CABLE:
       if (U.vf_edit) { U.vf_edit = 0; U.vf_err = 0; U.dirty = true; break; }
       if (U.cab_pick) { dt_coax_close(); break; }
       dt_go(V_MENU, M_CABLE); break;
     case V_CABLE_TBL: dt_go(V_CABLE, 0); break;
+#endif // JDS: JDS_TRIM_CABLE
     case V_HELP:      dt_go(U.help_from, U.help_sel); break;
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
     case V_COAXT:
       if (U.cx_step == 1 || U.cx_step == 2) { U.cx_step--; U.cx_err = 0; U.dirty = true; break; }
       dt_go(V_ADV, A_COAXT); break;
+#endif // JDS: JDS_TRIM_CABLE
   }
 }
 
@@ -2983,7 +2998,9 @@ static void dt_select(void) {
       case M_CHECK:    if (dt_band >= 0) dt_open_check(); else dt_go(V_GROUPS, 0); break;
       case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
       case M_TUNE:     dt_tune_open(); break;
-      case M_CABLE:    dt_go(V_CABLE, 0); break;
+#ifndef JDS_TRIM_CABLE
+      case M_CABLE:    dt_go(V_CABLE, 0); break;   // JDS: the row is hidden without it
+#endif
       case M_SAVED:    U.del_armed = 0; { int n = dt_saved_count(); dt_go(V_SAVED, n ? n - 1 : 0); } break;
       case M_CAL:      dt_go(V_CAL_SETUP, 0); break;
       case M_SETTINGS: dt_go(V_SETTINGS, 0); break;
@@ -2998,8 +3015,11 @@ static void dt_select(void) {
 #ifdef JDS_TRIM_ADV
     U.sel = jds_adv[U.sel < JDS_NADV ? U.sel : 0];   // JDS: the row's A_* (dt_go() turns it back into a row)
 #endif
+#ifndef JDS_TRIM_CABLE
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
-    else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
+    else
+#endif
+    if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
 #ifdef DT_S21
     else if (U.sel == A_LOSS)   dt_s21_open(V_CHART);
     else if (U.sel == A_FILTER) dt_s21_open(V_FILTER);
@@ -3096,12 +3116,15 @@ static void dt_select(void) {
     }
 #endif
     U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; break;          // jog push: next chart
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_CABLE:
     if (U.vf_edit) dt_vf_fire(U.vf_key);
     else if (U.cab_pick) dt_coax_choose(U.cab_pick_sel);
     else dt_cable_measure();
     break;
+#endif // JDS: JDS_TRIM_CABLE
   case V_KEYPAD: dt_kp_enter(1000000); break;      // jog push: MHz
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_COAXT:                                    // jog push: the main key
     if (U.cx_busy) break;
     if (U.cx_step == 0) { U.cx_step = 1; U.dirty = true; }
@@ -3109,6 +3132,7 @@ static void dt_select(void) {
     else if (U.cx_step == 2) dt_cx_short();
     else dt_back();
     break;
+#endif // JDS: JDS_TRIM_CABLE
   }
 }
 
@@ -3120,14 +3144,17 @@ static void dt_select(void) {
 static bool dt_jog_sets_value(void) {
   switch (U.view) {
   case V_TUNE: case V_CHECK: case V_CHART: return true;
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_COAXT: return U.cx_step == 0;
   case V_CABLE: return !U.vf_edit && !U.cab_pick && dt_vf_on();
+#endif // JDS: JDS_TRIM_CABLE
   default: return false;
   }
 }
 
 static void dt_move(int dir) {
   if (U.view == V_TUNE) { dt_tune_move(dir); return; }
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   if (U.view == V_COAXT) {                         // jog sets the real length
     if (U.cx_step != 0) return;
     int v = U.cx_len10 + (dir > 0 ? 1 : -1) * dt_cx_steps[U.cx_lstep % 3];
@@ -3153,6 +3180,7 @@ static void dt_move(int dir) {
     U.dirty = true;
     return;
   }
+#endif // JDS: JDS_TRIM_CABLE
 #if DT_SMALL
   if (U.view == V_HELP) {                          // 2.8": jog turns the help pages
     int p = U.sel + dir, n = dt_help_pages(dt_help_text(U.help_from));
@@ -3183,9 +3211,7 @@ static void dt_move(int dir) {
   U.clr_armed = 0;
 #endif
   U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;
-#ifdef JDS_BANDS
-  if (U.view == V_CAL_SETUP && U.sel == JDS_CAL_HIDDEN) U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;   // JDS: past LoRa/33cm
-#endif
+  if (U.sel == jds_hidden_row(U.view)) U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;   // JDS: past a hidden row
   U.dirty = true;
 }
 
@@ -3317,6 +3343,7 @@ static void dt_key(int k) {
     if (k == 2) { dt_band_step(1); U.mk_set = 0; }
     if (k == 3) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
     break;
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_CABLE:
     if (U.cab_busy) break;
     if (U.vf_edit) {
@@ -3339,6 +3366,7 @@ static void dt_key(int k) {
   case V_CABLE_TBL:
     if (k == 0) dt_back();
     break;
+#endif // JDS: JDS_TRIM_CABLE
   case V_KEYPAD:
     if (k == 0) dt_back();
 #ifdef DT_CUSTOM_RANGE
@@ -3362,6 +3390,7 @@ static void dt_key(int k) {
     if (k == 1) { U.sel = (uint8_t)((U.sel + 1) % dt_help_pages(dt_help_text(U.help_from))); U.dirty = true; }   // MORE, round to the first
 #endif
     break;
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   case V_COAXT:
     if (U.cx_busy) break;
     if (U.cx_step == 0) {                          // BACK, STEP, -, +, NEXT
@@ -3387,6 +3416,7 @@ static void dt_key(int k) {
       if (k == 3 && use) dt_cx_use_vf();
     }
     break;
+#endif // JDS: JDS_TRIM_CABLE
   default:                                         // lists: BACK or MENU, UP, DOWN, SELECT
     if (k == 0) dt_back();
     if (k == 1) dt_move(-1);
@@ -3450,9 +3480,7 @@ static void dt_touch(int lx, int ly) {
 #endif
       }
 #endif
-#ifdef JDS_BANDS
-      if (U.view == V_CAL_SETUP && i >= JDS_CAL_HIDDEN) i++;   // JDS: rows below the hidden LoRa/33cm one
-#endif
+      if (jds_hidden_row(U.view) >= 0 && i >= jds_hidden_row(U.view)) i++;   // JDS: rows below a hidden one
       U.sel = i; dt_select();
     }
     return;
@@ -3475,6 +3503,7 @@ static void dt_touch(int lx, int ly) {
     dt_kp_open();
     return;                                        // this tap is not also a key on the keypad (#292)
   }
+#ifndef JDS_TRIM_CABLE // JDS: no Cable Check / Coax Test
   if (U.view == V_CABLE && !U.cab_busy) {
     if (U.vf_edit) {
       int vk = dt_vf_key_at(x, y);
@@ -3490,6 +3519,7 @@ static void dt_touch(int lx, int ly) {
     }
     if (y >= DT_CABLE_COAX_Y && y < DT_CABLE_COAX_Y + DT_CHECK_ROW_H) { dt_coax_open(); return; }
   }
+#endif // JDS: JDS_TRIM_CABLE
   if (U.view == V_KEYPAD) { char c = dt_kp_key_at(x, y); if (c) dt_kp_press(c); }
   if (U.view == V_CHART) {                         // tap the chart: marker there
     dt_build_model();
