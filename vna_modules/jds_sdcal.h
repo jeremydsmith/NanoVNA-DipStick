@@ -33,18 +33,19 @@ extern uint8_t jds_zoom;
 #endif
 
 #ifdef JDS_TARGETS
-// MODE on Antenna Check: BAND (the band's centre), then, from the US General
-// class band plan: SPLIT (where CW/data ends and phone begins), DATA (the middle
-// of the CW/data segment) and VOICE (the middle of the phone segment). They take
+// MODE on Antenna Check: BAND (the band's centre), SPLIT (where CW/data ends and
+// phone begins for an Extra: the edge of the whole phone segment), and, from the
+// US General class band plan, DATA (the middle of General's CW/data segment) and
+// VOICE (the middle of General's phone segment). They take
 // DipStick's CW, DIGITAL and SSB slots; AM and FM are left empty, so MODE skips
 // them. 0: no such target on the band (30m has no phone; 2m and 70cm no split).
 static inline freq_t jds_mode_hz(int b, int mode) {
   static const uint32_t t[7][3] = {   // SPLIT, DATA, VOICE
-    {  7175000,  7075000,  7237500 }, // 40m: data 7.025-7.125, phone 7.175-7.300
+    {  7125000,  7075000,  7237500 }, // 40m: Extra phone from 7.125; General data 7.025-7.125, phone 7.175-7.300
     {        0, 10125000,        0 }, // 30m: data only, 10.100-10.150
-    { 14225000, 14087500, 14287500 }, // 20m: data 14.025-14.150, phone 14.225-14.350
+    { 14150000, 14087500, 14287500 }, // 20m: Extra phone from 14.150; General data 14.025-14.150, phone 14.225-14.350
     { 18110000, 18089000, 18139000 }, // 17m: data 18.068-18.110, phone 18.110-18.168
-    { 21275000, 21112500, 21362500 }, // 15m: data 21.025-21.200, phone 21.275-21.450
+    { 21200000, 21112500, 21362500 }, // 15m: Extra phone from 21.200; General data 21.025-21.200, phone 21.275-21.450
     { 24930000, 24910000, 24960000 }, // 12m: data 24.890-24.930, phone 24.930-24.990
     { 28300000, 28150000, 29000000 }, // 10m: data 28.000-28.300, phone 28.300-29.700
   };

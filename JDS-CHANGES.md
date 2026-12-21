@@ -109,7 +109,8 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - `jds_mode_hz()` (`jds_sdcal.h`) replaces the per-band targets and
   DipStick's world band-plan targets: BAND is the band's true centre; SPLIT
   the CW/data to phone edge; DATA the middle of the CW/data segment; VOICE the
-  middle of the phone segment. 30m has DATA only; 2m and 70cm BAND only;
+  middle of the phone segment. SPLIT uses the Extra class phone edge (40m
+  7.125, 20m 14.150, 15m 21.200); DATA and VOICE the General segments. 30m has DATA only; 2m and 70cm BAND only;
   GMRS VOICE is 462.600. CW, DIGITAL, SSB, AM and FM are gone from the list.
 - The line beside SHORTEN / LENGTHEN reads "below center 28.850", "below
   SPLIT 28.300", or "below target ..." for a typed or nudged target.
