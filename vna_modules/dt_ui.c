@@ -402,7 +402,10 @@ static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 #endif // JDS: JDS_TRIM_CABLE
 static void dt_go(uint8_t view, uint8_t sel) {
-  if (sel == jds_hidden_row(view)) sel = view == V_CAL_SETUP && dt_band >= 0 ? DT_CAL_PRESETS : 0;   // JDS: never a hidden row
+#ifdef JDS_TRIM_ADV
+  if (view == V_MENU && sel == M_CAL) sel = M_TUNE;   // JDS: the menu's Calibrate is the setup one now
+#endif
+  if (jds_is_hidden(view, sel)) sel = view == V_CAL_SETUP && dt_band >= 0 ? DT_CAL_PRESETS : 0;   // JDS: never a hidden row
 #ifdef JDS_TRIM_ADV
   if (view == V_ADV) sel = jds_adv_row(sel);       // JDS: DipStick names an A_* row; on screen it is counted
 #endif
@@ -839,11 +842,16 @@ static void dt_build_model(void) {
     M.n_items = A_COUNT;
     M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
 #ifdef JDS_TRIM_ADV
-    { dt_item_t all[A_COUNT];                      // JDS: only jds_adv[]'s rows, in that order
+    { dt_item_t all[A_COUNT + 1];                  // JDS: only jds_adv[]'s rows, in that order
       memcpy(all, M.items, sizeof all);
+      all[JDS_A_CAL] = (dt_item_t){0};
+      all[JDS_A_CAL].label = "Calibrate in H4";
+      all[JDS_A_CAL].value = "Choke, Chart";
       for (int i = 0; i < JDS_NADV; i++) M.items[i] = all[jds_adv[i]];
       M.n_items = JDS_NADV;
-      M.note = dt_adv_notes[jds_adv[U.sel < JDS_NADV ? U.sel : 0]]; }
+      uint8_t a = jds_adv[U.sel < JDS_NADV ? U.sel : 0];
+      M.note = a == JDS_A_CAL ? "DipStick's own calibrations, kept in the H4: Choke Check (with THRU) and SWR Chart use them. Antenna Check uses the setup's, from Calibrate."
+             : dt_adv_notes[a]; }
 #endif
     dt_set_keys("MENU", "UP", "DOWN", "OPEN");
     break;
@@ -2578,7 +2586,11 @@ static void dt_back(void) {
     case V_MULTI:     dt_go(V_MENU, M_MULTI); break;
     case V_GROUPS:    dt_go(dt_band >= 0 ? V_CHECK : V_MENU, 0); break;
     case V_BANDS:     dt_go(V_GROUPS, U.group); break;
+#ifdef JDS_TRIM_ADV
+    case V_CAL_SETUP: dt_go(V_ADV, JDS_A_CAL); break;   // JDS: it lives under Advanced
+#else
     case V_CAL_SETUP: dt_go(V_MENU, M_CAL); break;
+#endif
     // An abandoned calibration: dt_cal_begin() cleared the one in use, so load the saved one
     // again (as Lite does). Without this the menu said NEEDED and readings were uncalibrated
     // until a band was opened, though the saved calibration was untouched.
@@ -3025,6 +3037,7 @@ static void dt_select(void) {
   case V_ADV:
 #ifdef JDS_TRIM_ADV
     U.sel = jds_adv[U.sel < JDS_NADV ? U.sel : 0];   // JDS: the row's A_* (dt_go() turns it back into a row)
+    if (U.sel == JDS_A_CAL) { dt_go(V_CAL_SETUP, 0); break; }   // JDS: Calibrate in H4
 #endif
 #ifndef JDS_TRIM_CABLE
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
@@ -3222,7 +3235,7 @@ static void dt_move(int dir) {
   U.clr_armed = 0;
 #endif
   U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;
-  if (U.sel == jds_hidden_row(U.view)) U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;   // JDS: past a hidden row
+  for (int k = 0; k < n && jds_is_hidden(U.view, U.sel); k++) U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;   // JDS: past hidden rows
   U.dirty = true;
 }
 
@@ -3496,7 +3509,7 @@ static void dt_touch(int lx, int ly) {
 #endif
       }
 #endif
-      if (jds_hidden_row(U.view) >= 0 && i >= jds_hidden_row(U.view)) i++;   // JDS: rows below a hidden one
+      i = jds_row_on_screen(U.view, i);            // JDS: rows below hidden ones
       U.sel = i; dt_select();
     }
     return;

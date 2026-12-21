@@ -123,7 +123,17 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   "saved" when every band in it has its file. CAL on Antenna Check ticks the
   band's group. Cost: 152 bytes.
 
-Part A free now: 21,044 bytes. Fixed RAM: 24,800 of 32,768.
+### One Calibrate on the main menu
+
+- The main menu's Calibrate is the setup one (was Batch Calibrate; its screen
+  is titled CALIBRATE). DipStick's own Calibrate moved under Advanced as
+  "Calibrate in H4" (`JDS_A_CAL` in `jds_bands.c`): Choke Check (THRU) and
+  SWR Chart use its calibrations, and Antenna Check with Setup "Built-in".
+  BACK from it returns to Advanced. The main menu has seven rows.
+- Row hiding takes several rows per list now (`jds_hidden()`, a bit a row).
+- Cost: 344 bytes.
+
+Part A free now: 20,700 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

@@ -449,7 +449,7 @@ static void jds_model(void) {
     dt_set_keys("BACK", "UP", "DOWN", "USE");
     break;
   case V_JDS_BATCH:
-    M.title = "BATCH CALIBRATE";
+    M.title = "CALIBRATE";
     M.items[0].label = "Setup"; M.items[0].value = jds_setup_name(); M.items[0].value_warn = !J.cur;
     for (int g = 0; g < JDS_NG; g++) {
       dt_item_t *it = &M.items[g + 1];
@@ -538,13 +538,13 @@ static bool jds_menu_select(int sel) {
 
 static void jds_menu_model(void) {
   M.items[M_MULTI].label = "Setup";           M.items[M_MULTI].value = jds_setup_name();
-  M.items[M_TUNE].label = "Batch Calibrate";  M.items[M_TUNE].value = "O, S, L";
+  M.items[M_TUNE].label = "Calibrate";        M.items[M_TUNE].value = "O, S, L";
   if (U.sel == M_MULTI) M.note = "What sits between the H4 and the antenna (PORT, a pigtail, a cable). Each has its own calibrations.";
-  if (U.sel == M_TUNE)  M.note = "Calibrate several bands at once for the setup: OPEN on every band, then SHORT, then LOAD.";
+  if (U.sel == M_TUNE)  M.note = "Calibrate the setup's bands at once: OPEN on every band, then SHORT, then LOAD.";
   if (J.cur) {                                     // DipStick's Calibrate makes Built-in calibrations only
     M.items[M_CAL].value = "built-in"; M.items[M_CAL].value_good = 0; M.items[M_CAL].value_warn = 0;
     if (!dt_cal_ok() && U.sel != M_MULTI && U.sel != M_TUNE)
-      M.note = "No calibration for this band and setup yet. Batch Calibrate makes them.";
+      M.note = "No calibration for this band and setup yet. Calibrate makes them.";
   }
 }
 

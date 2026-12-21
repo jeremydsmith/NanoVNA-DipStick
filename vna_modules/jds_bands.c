@@ -27,7 +27,8 @@ static bool jds_band_kept(int b) {
 // Advanced: Smith Chart, R + jX Chart, Choke Check. Coax Test (not a real TDR; see the RigExpert
 // review), Loss / Gain and Filter Check are left off. Rows are counted on screen; DipStick's
 // A_* numbers stay what dt_select() and the charts' way back use.
-static const uint8_t jds_adv[] = {A_SMITH, A_RX, A_CHOKE};
+#define JDS_A_CAL A_COUNT                       // JDS: DipStick's Calibrate, moved here from the main menu
+static const uint8_t jds_adv[] = {A_SMITH, A_RX, A_CHOKE, JDS_A_CAL};
 #define JDS_NADV ((int)sizeof jds_adv)
 static uint8_t jds_adv_row(uint8_t a) {            // A_* to its row (0 if it is left off)
   for (int i = 0; i < JDS_NADV; i++) if (jds_adv[i] == a) return (uint8_t)i;
@@ -35,20 +36,30 @@ static uint8_t jds_adv_row(uint8_t a) {            // A_* to its row (0 if it is
 }
 #endif
 
-// A row left off a list: Calibrate's LoRa/33cm preset, the main menu's Cable Check. DipStick's
-// U.sel keeps its own numbering (the preset, the M_* entry); the screen draws one row fewer,
-// moving skips it and a tap on a row below it counts one further down.
-static int jds_hidden_row(uint8_t view) {
+// Rows left off a list, one bit each: Calibrate's LoRa/33cm preset; the main menu's Cable Check
+// and DipStick's Calibrate (now under Advanced). DipStick's U.sel keeps its own numbering (the
+// preset, the M_* entry); the screen draws the rows that are left, moving skips hidden ones and
+// a tap counts past each hidden row above it.
+static uint32_t jds_hidden(uint8_t view) {
+  uint32_t h = 0;
 #ifdef JDS_BANDS
-  if (view == V_CAL_SETUP) return 2;               // LoRa/33cm
+  if (view == V_CAL_SETUP) h |= 1u << 2;           // LoRa/33cm
 #endif
 #ifdef JDS_TRIM_CABLE
-  if (view == V_MENU) return M_CABLE;
+  if (view == V_MENU) h |= 1u << M_CABLE;
+#endif
+#ifdef JDS_TRIM_ADV
+  if (view == V_MENU) h |= 1u << M_CAL;            // under Advanced: Calibrate in H4
 #endif
   (void)view;
-  return -1;
+  return h;
 }
-#define JDS_HIDE_ROW() do { int h_ = jds_hidden_row(U.view); \
-    if (h_ < 0 || h_ >= M.n_items) break; \
-    for (int i_ = h_; i_ + 1 < M.n_items; i_++) M.items[i_] = M.items[i_ + 1]; \
-    M.n_items--; if (M.sel > h_ && M.sel != 0xFF) M.sel--; } while (0)
+#define jds_is_hidden(view, row) ((row) < 32 && (jds_hidden(view) >> (row) & 1))
+static int jds_row_on_screen(uint8_t view, int i) { // a tapped screen row to DipStick's row
+  for (int r = 0; r <= i && r < 32; r++) if (jds_is_hidden(view, r)) i++;
+  return i;
+}
+#define JDS_HIDE_ROW() do { uint32_t h_ = jds_hidden(U.view); \
+    for (int r_ = M.n_items - 1; r_ >= 0; r_--) if (r_ < 32 && (h_ >> r_ & 1)) { \
+      for (int i_ = r_; i_ + 1 < M.n_items; i_++) M.items[i_] = M.items[i_ + 1]; \
+      M.n_items--; if (M.sel > r_ && M.sel != 0xFF) M.sel--; } } while (0)
