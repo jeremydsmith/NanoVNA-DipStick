@@ -686,7 +686,7 @@ static void build_check(const dt_model_t *m) {
     if (cut) {                                     // JDS: "CUT 1.5 cm" (each leg) in place of "SHORTEN 0.8%"
       float c = m->cut_cm < 0 ? -m->cut_cm : m->cut_cm;
       what = m->cut_cm > 0 ? "CUT " : "ADD ";
-      char *p = dt_fmt_fixed(b1, c, c < 10 ? 1 : 0); cat(p, " cm");
+      char *p = dt_fmt_fixed(b1, c, c < 10 ? 1 : 0); cat(p, m->cut_unit ? m->cut_unit : " cm");
     }
     int l1 = cut ? 2 : 7, l2 = cut ? 14 : 21;      // three small lines beside it
 #else
@@ -735,7 +735,7 @@ static void build_check(const dt_model_t *m) {
     bool e = m->cut_state == 2;
     if (e) {
       float c = m->cut_entered < 0 ? -m->cut_entered : m->cut_entered;
-      char *p = cat(b1, m->cut_entered > 0 ? "CUT " : "ADDED "); p = dt_fmt_fixed(p, c, c < 10 ? 1 : 0); cat(p, " cm");
+      char *p = cat(b1, m->cut_entered > 0 ? "CUT " : "ADDED "); p = dt_fmt_fixed(p, c, c < 10 ? 1 : 0); cat(p, m->cut_unit ? m->cut_unit : " cm");
     } else strcpy(b1, "ENTER CUT");
     dt_text(18, y + (ah - dt_font_big.height) / 2, &dt_font_big, T->accent_text, DT_LEFT, dt_strdup(b1));
     dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, e ? "entered, each leg" : "tap after cutting");

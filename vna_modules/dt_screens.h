@@ -184,7 +184,8 @@ typedef struct {
   float cut_cm;                // JDS: cm per leg to the target: > 0 cut, < 0 add, 0 none
   uint8_t cut_learned;         // JDS: from the last cut, not the half-wave estimate
   uint8_t cut_state;           // JDS: 1 a SAVE on this band is the "before"; 2 and a cut is entered, waiting for SAVE
-  float cut_entered;           // JDS: that cut, cm per leg (> 0 cut)
+  float cut_entered;           // JDS: that cut, per leg (> 0 cut), in the unit shown
+  const char *cut_unit;        // JDS: " cm" or " in"
   const char *sum[28];         // JDS: trim summary lines: "#" a heading, '\t' between table cells
   uint8_t sum_n;
 #endif

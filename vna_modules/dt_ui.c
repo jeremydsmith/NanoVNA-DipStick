@@ -919,7 +919,7 @@ static void dt_build_model(void) {
       M.axis = sv;
     }
     M.cut_state = K.sv_band == dt_band && dt_band >= 0 ? (K.pending ? 2 : 1) : 0;   // JDS: where the trim flow is
-    M.cut_entered = K.cut;
+    M.cut_entered = JDS_U(K.cut); M.cut_unit = jds_in ? " in" : " cm";
 #endif
 #else
     dt_set_keys("MENU", DT_KEY_DOWN, ref ? "CLEAR" : "BAND", DT_KEY_UP);
@@ -947,7 +947,7 @@ static void dt_build_model(void) {
       M.flags = U.res.flags; M.swr = U.res.swr; M.r = U.res.r; M.x = U.res.x;
       M.f_dip = U.res.f_dip; M.bw = U.res.bw_hi - U.res.bw_lo;
 #ifdef JDS_CUT
-      if (jds_dip_usable()) { bool l; M.cut_cm = jds_cut_cm(U.res.f_dip, M.target, &l); M.cut_learned = l; }
+      if (jds_dip_usable()) { bool l; M.cut_cm = JDS_U(jds_cut_cm(U.res.f_dip, M.target, &l)); M.cut_learned = l; }
 #endif
       dt_at_freq(M.target, &M.t_swr, &M.t_r, &M.t_x);
       // Stars rate the SWR at the target: that's where you'll operate
@@ -1476,16 +1476,10 @@ static void dt_build_model(void) {
     if (U.kp_target) dt_set_keys("BACK", "RESET", "kHz", "MHz");      // RESET: the target back to the MODE's frequency
     else             dt_set_keys("BACK", "kHz", "MHz", NULL);
 #ifdef JDS_CUT
-    if (U.kp_target == JDS_KP_CUT) {               // JDS: the cut, in cm on each leg
-      M.title = "CUT, CM PER LEG";
-      M.kp_hint = "What you cut off (or added to) each leg";
-      dt_set_keys("BACK", "ADDED", "CUT", NULL);     // CUT is the main key (and the jog push)
-      break;
-    }
-    if (U.kp_target == JDS_KP_SAVE) {              // JDS: SAVE asks what was cut since the last one
-      M.title = "SAVE: WHAT DID YOU CUT";
-      M.kp_hint = "Each leg, since the last SAVE. NONE if nothing";
-      dt_set_keys("BACK", "NONE", "ADDED", "CUT");
+    if (U.kp_target == JDS_KP_CUT || U.kp_target == JDS_KP_SAVE) {   // JDS: what was cut (or SAVE asking it)
+      M.title = "AMOUNT CHANGED";
+      M.kp_hint = jds_in ? "Inches, each leg, since the last SAVE. 0 if none" : "cm, each leg, since the last SAVE. 0 if none";
+      dt_set_keys("BACK", "UNITS", "ADDED", "CUT");   // CUT is the main key (and the jog push)
       break;
     }
 #endif
@@ -2961,6 +2955,9 @@ static void dt_kp_open_target(void) {
 static void dt_kp_press(char c) {
   int n = strlen(U.kp);
   U.kp_err = NULL;
+#ifdef JDS_CUT
+  if (c != '<' && c != '.' && n == 1 && U.kp[0] == '0') n = 0;   // JDS: the 0 the cut keypad starts with is typed over
+#endif
   if (c == '<') { if (n) U.kp[n - 1] = 0; }
   else if (c == '.' ? !strchr(U.kp, '.') && n < DT_KP_LEN : n < DT_KP_LEN) { U.kp[n] = c; U.kp[n + 1] = 0; }
   U.dirty = true;
@@ -3527,9 +3524,10 @@ static void dt_key(int k) {
   case V_KEYPAD:
     if (k == 0) dt_back();
 #ifdef JDS_CUT
-    else if (U.kp_target == JDS_KP_CUT) {          // JDS: BACK, ADDED, CUT
-      if (k == 1) jds_cut_enter(-1);
-      if (k == 2) jds_cut_enter(1);
+    else if (U.kp_target == JDS_KP_CUT) {          // JDS: BACK, UNITS, ADDED, CUT
+      if (k == 1) jds_units();
+      if (k == 2) jds_cut_enter(-1);
+      if (k == 3) jds_cut_enter(1);
     }
     else if (U.kp_target == JDS_KP_SAVE) jds_save_key(k);   // JDS: BACK, NONE, ADDED, CUT
 #endif

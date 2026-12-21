@@ -39,6 +39,12 @@ static bool jds_dip_usable(void);
 static freq_t jds_check_target(void);
 static const char jds_rates_name[] = "LOG/RATES.BIN", jds_log_name[] = "LOG/TRIM.CSV";
 
+// Cuts are typed and shown in cm or inches (UNITS on the cut keypad); kept on the card, after
+// the rates. Inside, everything stays in cm.
+static uint8_t jds_in;                                 // 1: inches
+#define JDS_U(cm)   ((cm) / (jds_in ? 2.54f : 1.0f))  // cm to the unit shown
+#define JDS_UNAME   (jds_in ? "in" : "cm")
+
 static float jds_rate_est(float mhz);
 static bool jds_rate_sane(int b, float r) {          // inside what a wire antenna on band b can do
   if (b < 0 || b >= 32 || b >= DT_BAND_COUNT) return false;
@@ -52,10 +58,12 @@ static void jds_rates_merge(void) {
   float t[32];
   if (!jds_mount() || f_open(fs_file, jds_rates_name, FA_READ) != FR_OK) return;
   bool ok = f_read(fs_file, t, sizeof t, &r) == FR_OK && r == sizeof t;
+  uint8_t u = 0;
+  if (ok && K.init == 1 && f_read(fs_file, &u, 1, &r) == FR_OK && r == 1) jds_in = u == 1;   // the first read only
   f_close(fs_file);
   if (ok) for (int i = 0; i < 32; i++) if (K.rate[i] == 0 && jds_rate_sane(i, t[i])) K.rate[i] = t[i];
 }
-static void jds_rates_read(void) { K.init = 1; jds_rates_merge(); }
+static void jds_rates_read(void) { K.init = 1; jds_rates_merge(); K.init = 2; }
 static void jds_rates_write(void) {               // (review) merges first: a start without the card loses nothing on it
   UINT w = 0;
   jds_rates_merge();
@@ -63,6 +71,7 @@ static void jds_rates_write(void) {               // (review) merges first: a st
   f_mkdir("LOG");
   if (f_open(fs_file, jds_rates_name, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return;
   f_write(fs_file, K.rate, sizeof K.rate, &w);
+  f_write(fs_file, &jds_in, 1, &w);
   f_close(fs_file);
 }
 
@@ -154,28 +163,36 @@ static bool jds_dip_usable(void) {
          !(U.res.flags & (DTM_OPEN | DTM_FLAT | DTM_DIP_BELOW | DTM_DIP_ABOVE));
 }
 
-// Tap the CUT line: the keypad, with the suggestion in it. Works with the antenna down
-// (no dip) once a SAVE on this band is there to be the "before".
-static void jds_cut_open(void) {
-  if (dt_band < 0) return;
-  bool live = jds_dip_usable(), sv = K.sv_band == dt_band, l;
-  if (!live && !sv) return;
-  float cm = jds_cut_cm(live ? U.res.f_dip : K.sv_dip, jds_check_target(), &l);
-  if (K.pending && sv) cm = K.cut;                 // already entered: show it, to change
-  if (cm < 0) cm = -cm;
-  if (cm > 999) cm = 999;
-  dt_fmt_fixed(U.kp, cm, 1);
-  U.kp_err = NULL; U.kp_target = JDS_KP_CUT;
+// The cut keypad (AMOUNT CHANGED): starts at 0, in the unit shown. Its value in cm per leg, 0
+// for none, or -1 if out of range (then it says so).
+static float jds_kp_cm(void) {
+  freq_t v = dt_kp_value(10);                      // tenths of the unit
+  if (v > (jds_in ? 787u : 2000u)) { U.kp_err = jds_in ? "Up to 78 inches" : "Up to 200 cm"; U.dirty = true; return -1; }
+  return v / 10.0f * (jds_in ? 2.54f : 1.0f);
+}
+static void jds_kp_open(uint8_t target) {
+  if (!K.init) jds_rates_read();                   // the unit, from the card
+  strcpy(U.kp, "0");
+  U.kp_err = NULL; U.kp_target = target;
   dt_go(V_KEYPAD, 0);
 }
+static void jds_units(void) { jds_in ^= 1; jds_rates_write(); U.dirty = true; }
 
-// CUT (dir 1) or ADDED (dir -1) on the keypad: the cut since the last SAVE (typing it again
-// replaces it)
+// Tap the CUT line: what was cut, entered while the antenna is down (then SAVE doesn't ask).
+// Works with no dip once a SAVE on this band is there to be the "before".
+static void jds_cut_open(void) {
+  if (dt_band < 0) return;
+  if (!jds_dip_usable() && K.sv_band != dt_band) return;
+  jds_kp_open(JDS_KP_CUT);
+}
+
+// CUT (dir 1) or ADDED (dir -1) on that keypad: the cut since the last SAVE (typing it again
+// replaces it; 0 clears it)
 static void jds_cut_enter(int dir) {
-  freq_t mm = dt_kp_value(10);
-  if (!mm || mm > 2000) { U.kp_err = "From 0.1 to 200 cm"; U.dirty = true; return; }
   if (K.sv_band != dt_band) { U.kp_err = "SAVE first, antenna up: the before"; U.dirty = true; return; }
-  K.cut = dir * (mm / 10.0f); K.pending = 1;
+  float cm = jds_kp_cm();
+  if (cm < 0) return;
+  K.cut = dir * cm; K.pending = cm > 0;
   dt_go(V_CHECK, 0);
 }
 
@@ -217,19 +234,16 @@ static void jds_save_finish(void) {
 }
 static void jds_save(void) {
   if (jds_dip_usable() && K.sv_band == dt_band && !K.pending) {
-    float c = K.sv_sugg < 0 ? -K.sv_sugg : K.sv_sugg;
-    dt_fmt_fixed(U.kp, c > 999 ? 999 : c, 1);       // offered: the cut suggested at the last SAVE
-    U.kp_err = NULL; U.kp_target = JDS_KP_SAVE;
-    dt_go(V_KEYPAD, 0);
+    jds_kp_open(JDS_KP_SAVE);
     return;
   }
   jds_save_finish();
 }
-static void jds_save_key(int k) {                  // the asking keypad: 1 NONE, 2 ADDED, 3 CUT
-  if (k == 1) { K.pending = 0; K.cut = 0; jds_save_finish(); return; }
-  freq_t mm = dt_kp_value(10);
-  if (!mm || mm > 2000) { U.kp_err = "From 0.1 to 200 cm, or NONE"; U.dirty = true; return; }
-  K.cut = (k == 3 ? 1 : -1) * (mm / 10.0f); K.pending = 1;
+static void jds_save_key(int k) {                  // the asking keypad: 1 UNITS, 2 ADDED, 3 CUT (0: nothing changed)
+  if (k == 1) { jds_units(); return; }
+  float cm = jds_kp_cm();
+  if (cm < 0) return;
+  K.cut = (k == 3 ? 1 : -1) * cm; K.pending = cm > 0;
   jds_save_finish();
 }
 
@@ -279,19 +293,20 @@ static void jds_sum_model(void) {
     dt_at_freq(dt_band_lo(b), &slo, &r, &x); dt_at_freq(dt_band_hi(b), &shi, &r, &x);
     l = jds_begin(); jds_put("Band edges SWR "); jds_num(slo < 99 ? slo : 99, 2); jds_put(" / "); jds_num(shi < 99 ? shi : 99, 2); jds_end(l);
     bool lr; float cm = jds_cut_cm(U.res.f_dip, tg, &lr);
-    l = jds_begin(); jds_put(cm >= 0 ? "Suggest CUT " : "Suggest ADD "); jds_num(cm < 0 ? -cm : cm, 1); jds_put(" cm/leg, ");
-    if (lr) { jds_put("rate "); jds_num(K.rate[b] * 1000, 1); jds_put(" kHz/cm"); }
+    l = jds_begin(); jds_put(cm >= 0 ? "Suggest CUT " : "Suggest ADD "); jds_num(JDS_U(cm < 0 ? -cm : cm), 1);
+    jds_put(" "); jds_put(JDS_UNAME); jds_put("/leg, ");
+    if (lr) { jds_put("rate "); jds_num(K.rate[b] * 1000 * (jds_in ? 2.54f : 1.0f), 1); jds_put(" kHz/"); jds_put(JDS_UNAME); }
     else { jds_put("estimate"); }
     jds_end(l);
   } else { l = jds_begin(); jds_put("No dip in this sweep"); jds_end(l); }
 
   if (K.pending && K.sv_band == b) {
-    l = jds_begin(); jds_put(K.cut > 0 ? "Entered: CUT " : "Entered: ADDED "); jds_num(K.cut < 0 ? -K.cut : K.cut, 1);
-    jds_put(" cm/leg, not SAVEd yet"); jds_end(l);
+    l = jds_begin(); jds_put(K.cut > 0 ? "Entered: CUT " : "Entered: ADDED "); jds_num(JDS_U(K.cut < 0 ? -K.cut : K.cut), 1);
+    jds_put(" "); jds_put(JDS_UNAME); jds_put("/leg, not SAVEd yet"); jds_end(l);
   }
 
-  l = jds_begin(); jds_put("#SAVES, "); jds_put(dt_bands[b].name); jds_put(" (leg cm: - cut, + added)"); jds_end(l);
-  l = jds_begin(); jds_put("time\tleg cm\tdip MHz\tSWR dip\tSWR tgt\tkHz/cm"); jds_end(l);
+  l = jds_begin(); jds_put("#SAVES, "); jds_put(dt_bands[b].name); jds_put(" (leg "); jds_put(JDS_UNAME); jds_put(": - cut, + added)"); jds_end(l);
+  l = jds_begin(); jds_put("time\tleg "); jds_put(JDS_UNAME); jds_put("\tdip MHz\tSWR dip\tSWR tgt\tkHz/"); jds_put(JDS_UNAME); jds_end(l);
   int n = jds_hist_n < JDS_HN ? jds_hist_n : JDS_HN, rows = 0;
   for (int i = 0; i < n; i++) {
     jds_hist_t *h = &jds_hist[(jds_hist_n - n + i) % JDS_HN];
@@ -301,11 +316,11 @@ static void jds_sum_model(void) {
     char t[6] = {(char)('0' + (h->hm >> 6) / 10), (char)('0' + (h->hm >> 6) % 10), ':',
                  (char)('0' + (h->hm & 63) / 10), (char)('0' + (h->hm & 63) % 10), 0};
     jds_put(t); jds_put("\t");
-    if (h->cut == 0) jds_put("-"); else { jds_put(h->cut > 0 ? "-" : "+"); jds_num(h->cut < 0 ? -h->cut : h->cut, 1); }
+    if (h->cut == 0) jds_put("-"); else { jds_put(h->cut > 0 ? "-" : "+"); jds_num(JDS_U(h->cut < 0 ? -h->cut : h->cut), 1); }
     jds_put("\t");
     if (h->ok) {
       jds_num(h->dip / 1e6f, 4); jds_put("\t"); jds_num(h->sd / 100.0f, 2); jds_put("\t"); jds_num(h->st / 100.0f, 2);
-      jds_put("\t"); if (h->rate != 0) jds_num(h->rate * 1000, 1); else jds_put("-");
+      jds_put("\t"); if (h->rate != 0) jds_num(h->rate * 1000 * (jds_in ? 2.54f : 1.0f), 1); else jds_put("-");
     }
     else jds_put("no dip");
     jds_end(l);

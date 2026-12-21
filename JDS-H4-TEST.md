@@ -97,7 +97,7 @@ Compare with stock DipStick on the same unit, if you have notes from it:
 1. Antenna up: measure, then SAVE (the "before"). Note the suggested cut.
 2. Lower it and cut the legs.
 3. Raise it, let the reading settle, SAVE (the "after"). It asks what you
-   cut: type it per leg, press CUT. (Or enter it on the CUT line while the
+   cut: type it per leg (UNITS switches cm and inches), press CUT. (Or enter it on the CUT line while the
    antenna is down; then SAVE doesn't ask.) Is the new dip
    where the estimate said, within about 20%? The CUT line now says
    "learned".

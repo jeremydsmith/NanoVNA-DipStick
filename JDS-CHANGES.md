@@ -302,7 +302,13 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   band yet). The trim summary's keys are BACK (the curve) and SAVED (the
   list).
 
-Part A free now: 12,896 bytes. Fixed RAM: 26,648 of 32,768. Fixed RAM: 24,960 of 32,768.
+- The cut keypad (from SAVE or the CUT line) is titled AMOUNT CHANGED, starts
+  at 0 (typed over; 0 means nothing changed), and its UNITS key switches
+  between cm and inches. The grey line names the unit. The unit is kept on
+  the card (a byte after the rates in LOG/RATES.BIN) and used on the CUT
+  line and in the summary. The log stays in cm.
+
+Part A free now: 12,412 bytes. Fixed RAM: 26,656 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
