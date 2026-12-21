@@ -22,6 +22,7 @@ bad()  { echo "!!! $*"; fail=1; }
 
 if [ "${1:-all}" != sim ]; then
   step "H4 firmware (make TARGET=F303)"
+  rm -rf build .dep
   if make -j"$(nproc)" TARGET=F303 > "$B/make.log" 2>&1; then
     arm-none-eabi-size build/H4.elf
     heap=$(grep -oP '0x[0-9a-f]+(?=\s+__heap_base__ = )' build/H4.map | head -1)

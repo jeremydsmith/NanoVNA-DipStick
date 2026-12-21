@@ -1,0 +1,15 @@
+// JDS: build switches for K1KFX's fork of DipStick (H4 only). See JDS-PLAN.md
+// section 4.0 for why each is here, and JDS-CHANGES.md for what each frees.
+//
+// JDS_TRIM_*: leave out a DipStick feature to make room for the JDS features.
+// The code stays in DipStick's files, inside #if blocks marked "// JDS:", so
+// upstream fixes still merge. Comment a line out to put the feature back.
+#pragma once
+#if defined(NANOVNA_F303) || defined(JDS_SIM_TRIMS)   // the H4, or the live simulator previewing it
+
+#define JDS_TRIM_STARTERS     // the built-in starter calibrations (another unit's)
+#define JDS_TRIM_HELP         // the help pages (and the "?" on titles)
+#define JDS_TRIM_STARS        // the SWR stars (Choke Check keeps its rating squares)
+#define JDS_TRIM_QR           // the QR codes on the About screen
+
+#endif

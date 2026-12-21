@@ -626,6 +626,9 @@ _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one not
 
 // Help pages: '#' starts a heading line, '\n' a new paragraph
 static const char *dt_help_text(uint8_t view) {
+#ifdef JDS_TRIM_HELP                               // JDS: no help pages, so no "?" on any title
+  (void)view; return NULL;
+#endif
   switch (view) {
   case V_ADV:      return "#ADVANCED\nThe screens here go further than SWR: the Smith chart and R + jX across the band, each with a marker, and Coax Test for a cable's impedance.\n"
 #ifdef DT_S21
@@ -1501,6 +1504,9 @@ bool dt_ui_draw(uint16_t redraw) {
 // the range replaces it.
 //------------------------------------------------------------------------------
 #ifndef DT_V2
+#ifdef JDS_TRIM_STARTERS                          // JDS: no starter calibrations in this build
+static void dt_install_starters(void) {}
+#else
 #include "dt_starter.c"
 
 static void dt_install_starters(void) {
@@ -1533,6 +1539,7 @@ static void dt_install_starters(void) {
   }
   if (any) { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); }
 }
+#endif                                            // JDS: JDS_TRIM_STARTERS
 #endif // !DT_V2
 
 void dt_ui_enter(void) {

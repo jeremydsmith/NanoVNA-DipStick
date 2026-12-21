@@ -1,7 +1,7 @@
 # JDS fork: feature plan
 
 The plan for K1KFX's additions to DipStick DT-2.01 on the NanoVNA-H4. Each
-feature is an addition: nothing of DipStick is removed. Built and checked in the
+feature is an addition. What is removed to make room is listed in 4.0. Built and checked in the
 simulator first (`tools/sim/JDS-SIM.md`), one checkpoint per feature. What is
 actually built, and how to turn it off, goes in `JDS-CHANGES.md`.
 
@@ -9,6 +9,33 @@ Changes marked **(R)** came from reviewing RigExpert's critique of DipStick
 (December 2026): the hardware and its calibrations limit what a number on the
 screen can claim, so the features below say how good a reading is, and refuse
 to suggest a cut when the reading can't support one.
+
+## 4.0 Trim: make room (decided 2026-12-20)
+
+The H4 has about 4.8 KB of free program space, not enough for 4.1 to 4.7. The
+original "cut nothing" rule is replaced by this list, graded against how this
+unit is used (HF wire antennas, VHF/UHF Yagis, Moxons and J-poles, RG-8X).
+Each cut is a `JDS_TRIM_...` switch wrapped around DipStick's code, not a
+deletion, so pulling upstream fixes stays manageable. Each is measured on its
+own and listed in `JDS-CHANGES.md`.
+
+Removed (D and F):
+- Loss / Gain, Filter Check and the THRU calibration step
+- Starter calibrations (every range is calibrated with your own kit)
+- Bands: 160, 80, 60m; 6m; 1.25m, 33cm, 23cm; LoRa 433/868/915; Airband,
+  MURS, Marine, CB. Kept: 40, 30, 20, 17, 15, 12, 10m, 2m, 70cm, GMRS, Custom.
+- The LoRa/33cm calibration preset
+- Three of the five themes (kept: Day, and one dark theme)
+- 75 ohm reference, About QR codes
+- Stars and the GOOD / OK / HIGH verdict, help screens (the club uses a stock
+  DipStick unit)
+
+Kept, but off the menus (C): Smith Chart, Coax Test, Tune Mode.
+
+Kept as they are (C+ and up): Choke Check (balun checks with 1 to 2
+radials), Cable Check (the RG-8X's length and loss), Antenna Check, SWR Chart,
+R + jX, Saved Results, Multi-band Scan, Calibrate with This band only, HF ALL,
+VHF/UHF and Everything, Custom range, Settings, SD backup.
 
 ## 4.1 + 4.2 SD calibrations by band and setup, made by BATCH CALIBRATE
 

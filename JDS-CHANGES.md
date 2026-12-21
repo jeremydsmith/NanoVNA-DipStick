@@ -8,7 +8,23 @@ Every hook in an upstream file is marked `// JDS:`, so
 
 ## Firmware
 
-Nothing yet: the H4 firmware is byte-for-byte DT-2.01.
+### Trims (JDS-PLAN.md 4.0)
+
+All switches are in `vna_modules/jds_config.h`; comment one out to put the
+feature back. `jds_config.h` is included from `nanovna.h` and `dt_screens.h`
+(one line each, `// JDS:`). Part A had 4,784 bytes free on DT-2.01.
+
+| Switch | Leaves out | Freed (part A) | Hooks |
+|---|---|---|---|
+| `JDS_TRIM_STARTERS` | built-in starter calibrations: a new unit shows NO CAL until calibrated | 4,044 | `dt_ui.c`: `dt_install_starters()` is empty |
+| `JDS_TRIM_HELP` | help pages, and the "?" on titles | 6,232 | `dt_ui.c`: `dt_help_text()` returns nothing |
+| `JDS_TRIM_QR` | QR codes on About | 572 | `dt_screens.c`: About screen |
+| `JDS_TRIM_STARS` | SWR stars (Choke Check keeps its rating squares) | 108 | `dt_screens.c`: `dt_stars()` returns 0 |
+
+Part A free with all four: 15,740 bytes.
+
+The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
+scripted tests build without them, so they still check the full DipStick.
 
 ## Tools (PC only, nothing goes onto the H4)
 

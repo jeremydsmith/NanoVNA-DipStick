@@ -333,6 +333,9 @@ static void check_mark(int x, int y, int s, int t, dt_color_t c) {
 // Main menu and other lists
 //------------------------------------------------------------------------------
 int dt_stars(float swr) {                               // by the SWR as shown, to 2 decimals
+#ifdef JDS_TRIM_STARS                                    // JDS: no SWR stars (Choke Check keeps its rating squares)
+  (void)swr; return 0;
+#endif
   if (!(swr < 3.005f)) return 0;
   return swr < 1.205f ? 5 : swr < 1.505f ? 4 : swr < 2.005f ? 3 : swr < 2.505f ? 2 : 1;
 }
@@ -1108,11 +1111,13 @@ static void build_about(const dt_model_t *m) {
 #else
   y += 6;
 #endif
+#ifndef JDS_TRIM_QR                                      // JDS: no QR codes on About
   dt_text(DT_W / 2, y, &dt_font_body, T->strong, DT_CENTER, DT_SMALL ? "Scan to say thanks:" : "Enjoying DipStick? Scan to say thanks:");
   y += DT_SMALL ? 20 : 22;
   const int scale = DT_SMALL ? 3 : 4, side = (dt_qr_coffee.n + 4) * scale, gap = (DT_W - 2 * side) / 3;
   qr_block(gap, y, &dt_qr_coffee, scale, "Buy me a coffee");
   qr_block(DT_W - gap - side, y, &dt_qr_youtube, scale, "YouTube: Dude Tested");
+#endif
   if (m->stamp) {                              // easter egg: 5 taps on this screen
     int sw = DT_W - 16, sh = 64, sx = 8, sy = 124;   // over the credits text
     dt_rect(sx, sy, sw, sh, T->bg);

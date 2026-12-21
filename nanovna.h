@@ -1047,6 +1047,7 @@ typedef struct {
 // under the chart (#76). H4 only, for the same reason.
 #define DT_RES_MARK
 #endif
+#include "vna_modules/jds_config.h"   // JDS: the fork's build switches
 #ifdef DT_CUSTOM_RANGE
 // The custom range is one more row of dt_bands[], after the presets. dt_band_lo/hi give its
 // edges, and it is swept exactly as typed (a preset is swept with half a band on each side).

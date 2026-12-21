@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "dt_gfx.h"
+#include "jds_config.h"   // JDS: the fork's build switches (dt_screens.c sees nothing else of nanovna.h)
 
 // DipStick 2.0 features that are on the H4 only so far. The ports (DT_V2: the NanoVNA-F V2, V3,
 // NanoVNA-F and V2_2 builds) are built without them, so their files stay as they are until each
