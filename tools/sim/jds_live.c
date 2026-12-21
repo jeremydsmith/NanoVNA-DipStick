@@ -36,8 +36,23 @@ static const jl_ant_t jl_ants[] = {
   {"20m vertical",            "vertical only",     7193.3,  5.0, 503.0, 43.5, 20},   // 14.16 MHz, SWR 1.15
   {"2m Yagi",                 "driven el. per side", 7178.5, 1.0,  48.0, 50.0, 17},  // 146.5 MHz
   {"GMRS J-pole",             "radiator",         21742.0,  1.0,  46.0, 50.0, 11},   // 462.6 MHz
+  {"20/15/10 fan dipole",     "20m leg per side", 7165.5, 10.0, 500.0, 38.0, 14},   // see jl_tri[]
 };
-#define JL_N_ANT ((int)(sizeof jl_ants / sizeof jl_ants[0]))
+#define JL_TRI (JL_N_ANT_ALL - 1)                  // the tribander: the last entry
+// The tribander, as real ones come out: three legs on one feedpoint, each a resonance of its own
+// (in parallel, so the legs off resonance hardly load the one that is on), none quite where it was
+// meant to be or quite 50 ohm, plus a shallow bump where the legs couple near 12m. Each leg's
+// frequency is a fixed ratio of the 20m leg's, so C / X trims all three together, as cutting the
+// whole fan would; the table says where each lands with the 20m leg at its start.
+static const struct { const char *band; double ratio, R, Q; } jl_tri[] = {
+  {"20m", 1.0,             38.0, 14},              // 14.05 MHz, SWR 1.3: a little low, a good match
+  {"15m", 21.45 / 14.05,   80.0, 18},              // 21.45 MHz, SWR 1.6: high in the band
+  {"10m", 28.95 / 14.05,  112.0, 22},              // 28.95 MHz, SWR 2.2: high, and not a good match
+  {"12m?", 24.60 / 14.05, 230.0,  8},              // 24.60 MHz, SWR about 4.6: coupling, not a leg
+};
+#define JL_N_TRI ((int)(sizeof jl_tri / sizeof jl_tri[0]))
+#define JL_N_ANT_ALL ((int)(sizeof jl_ants / sizeof jl_ants[0]))
+#define JL_N_ANT JL_N_ANT_ALL
 
 // Coax loss per 100 ft: a * sqrt(MHz) + b * MHz (dB). RG-8X (foam): 1.1 dB at 10 MHz, 13.5 at 1 GHz.
 typedef struct { const char *name; double len_m, vf, a, b; } jl_feed_t;
@@ -64,7 +79,15 @@ static double jl_feed_loss_db(double f) {          // one way, dB
 }
 static double complex jl_antenna(double f) {
   double f0 = jl_dip_mhz() * 1e6;
-  double complex z = W.R * (1 + I * W.Q * (f / f0 - f0 / f));
+  double complex z;
+  if (W.ant == JL_TRI) {                           // the legs in parallel: admittances add
+    double complex y = 0;
+    for (int i = 0; i < JL_N_TRI; i++) {
+      double fi = f0 * jl_tri[i].ratio, r = i ? jl_tri[i].R : W.R, q = i ? jl_tri[i].Q : W.Q;
+      y += 1.0 / (r * (1 + I * q * (f / fi - fi / f)));
+    }
+    z = 1.0 / y;
+  } else z = W.R * (1 + I * W.Q * (f / f0 - f0 / f));
   return (z - 50) / (z + 50);
 }
 // What the H4 sees at PORT 1: the part at the far end of the feedline
@@ -196,9 +219,17 @@ static void jl_draw_panel(void) {
   jl_text(x, y, b, "Antenna  (Tab: next)", G); y += lh;
   jl_text(x, y, t, a->name, Wt); y += lh;
   snprintf(s, sizeof s, "Length %.1f cm %s", W.L, a->meaning); jl_text(x, y, t, s, Wt); y += lh;
+  if (W.ant == JL_TRI) {                           // each leg's dip
+    for (int i = 0; i < JL_N_TRI; i++) {
+      snprintf(s, sizeof s, "%-4s %.3f MHz  R %.0f", jl_tri[i].band, jl_dip_mhz() * jl_tri[i].ratio, i ? jl_tri[i].R : W.R);
+      jl_text(x, y, i < 3 ? b : t, s, i < 3 ? 0x40E070 : G); y += lh;
+    }
+    y += 3;
+  } else {
   snprintf(s, sizeof s, "DIP  %.3f MHz", jl_dip_mhz()); jl_text(x, y, &dt_font_bodyb, s, 0x40E070); y += 18;
   snprintf(s, sizeof s, "R at dip %.1f ohm   Q %.0f", W.R, W.Q); jl_text(x, y, t, s, Wt); y += lh;
   snprintf(s, sizeof s, "model: f = %.1f / (L + %.1f)", a->K, a->c); jl_text(x, y, t, s, G); y += lh + 6;
+  }
   jl_text(x, y, b, "Feedline  (F)", G); y += lh;
   const jl_feed_t *fd = &jl_feeds[W.feed];
   if (fd->len_m > 0) snprintf(s, sizeof s, "%s  %.2f m, VF %.2f", fd->name, fd->len_m, fd->vf);

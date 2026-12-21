@@ -156,7 +156,16 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   SPLIT / DATA / VOICE targets. Changes by K1KFX with Claude (Anthropic)."
 - Cost: 228 bytes.
 
-Part A free now: 20,344 bytes. Fixed RAM: 24,800 of 32,768.
+### ZOOM margin halved; a tribander in the simulator
+
+- The BAND view is the band and 5% of its width each side (was 10%): 30m
+  10.0975 to 10.1525 MHz, 20m 13.9825 to 14.3675 MHz. Card files made for the
+  old range are refused; calibrate again.
+- `jds_live`: a sixth antenna, "20/15/10 fan dipole" (Tab, or `ant:5`): three
+  legs in parallel, 20m 14.05 MHz R 38, 15m 21.45 R 80, 10m 28.95 R 112, and
+  a coupling bump near 24.6 MHz (SWR about 4). C / X trim the whole fan.
+
+Part A free now: 20,348 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
