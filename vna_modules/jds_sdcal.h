@@ -17,12 +17,17 @@ int  jds_band_load(int b);            // read it in: JDS_SD_SLOT, or -1 (then no
 #endif
 
 #ifdef JDS_BAND_MARGIN
-// Sweep (and calibrate) each band with 5% of its centre frequency either side of
-// its edges, in place of DipStick's half a band each side: a dip moves, and an
-// antenna's SWR curve is wide, in proportion to frequency, not to the band's
-// width (30m is 50 kHz wide, 70cm 30 MHz). The same range for both, so the view
-// uses the calibration's own points and nothing is interpolated.
-#define JDS_VIEW_MARGIN(lo, hi) ((freq_t)(((lo) / 2 + (hi) / 2) / 20))
+// Two views of each band (ZOOM on Antenna Check flips between them):
+//  - WIDE (jds_zoom 0), to find the dip: 5% of the band's centre frequency beyond
+//    each edge. A dip moves, and an antenna's SWR curve is wide, in proportion to
+//    frequency, not to the band's width (30m is 50 kHz wide, 70cm 30 MHz).
+//  - BAND (jds_zoom 1), for the last trims: the band and 10% of its width each side.
+// With a setup on the card, BAND has its own calibration on exactly its points;
+// WIDE uses a coarser one (jds_sdcal.c says which) and is marked as rough.
+extern uint8_t jds_zoom;
+#define JDS_WIDE_MARGIN(lo, hi) ((freq_t)(((lo) / 2 + (hi) / 2) / 20))
+#define JDS_BAND_ONLY(lo, hi)   ((freq_t)(((hi) - (lo)) / 10))
+#define JDS_VIEW_MARGIN(lo, hi) (jds_zoom ? JDS_BAND_ONLY(lo, hi) : JDS_WIDE_MARGIN(lo, hi))
 #else
 #define JDS_VIEW_MARGIN(lo, hi) (((hi) - (lo)) / 2)  // DipStick's half a band each side
 #endif

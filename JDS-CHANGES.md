@@ -85,7 +85,26 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   is measured from: "dip is 561 kHz / below SSB 28.650" (BAND: "below target
   28.300"). It follows MODE, as the target does.
 
-Part A free now: 20,644 bytes. Fixed RAM: 24,768 of 32,768.
+### ZOOM: a WIDE and a BAND view of each band
+
+- Antenna Check keys are now SETUP, BAND, ZOOM (or WIDE), SAVE, MENU, as in
+  the mockup. The band-step arrows went; BAND picks the band. Without a setup
+  on the card the first key stays the down arrow.
+- WIDE (`jds_zoom` 0): 5% of the band's frequency beyond each edge, to find
+  the dip. BAND (`jds_zoom` 1): the band plus 10% of its width each side, for
+  the last trims (30m: 10.095 to 10.155 MHz, 0.3 kHz a point).
+- Files per setup: `<band>.cal` (BAND view, exactly its points), `HF-W.cal`
+  (one WIDE calibration for 40m to 10m, 6.64 to 31.14 MHz; the HF WIDE views
+  interpolate between its points, 122 kHz apart) and `<band>-W.cal` for each
+  VHF/UHF band (2m and up: the phase turns too far between points to share
+  one). The chart's unit line names the view: "MHz . WIDE, ROUGH" on HF,
+  "MHz . WIDE", "MHz . BAND".
+- Batch Calibrate measures every file in each pass: still three swaps; 7 HF
+  bands make 8 files. A file whose range is not its view's is refused.
+- In the BAND view a dip off the band says "dip is outside the band: WIDE".
+- Cost: 868 bytes of part A, 24 bytes of RAM.
+
+Part A free now: 19,776 bytes. Fixed RAM: 24,792 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

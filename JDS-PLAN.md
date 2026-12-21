@@ -67,6 +67,10 @@ is made by this firmware, so it knows exactly what each file holds.
 - Margin: 5% of the band's centre frequency beyond each edge (decided
   2026-12-21; e.g. 10m 27.0 to 31.1 MHz, 2m 136.7 to 155.3 MHz). A card file
   made for another range is not used (NO CAL until calibrated again).
+- ZOOM (decided 2026-12-21): WIDE (5%) to find the dip, BAND (band + 10% of
+  its width) for the last trims. BAND views have their own calibration; HF WIDE
+  views share HF-W.cal (interpolated, marked ROUGH); 2m/70cm/GMRS each have a
+  -W.cal. Batch Calibrate makes them all in its three passes.
 - **(R) The sweep and its calibration cover exactly the same range** (band ±
   margin, the same points), so the normal view uses calibrated points directly
   and nothing is interpolated.

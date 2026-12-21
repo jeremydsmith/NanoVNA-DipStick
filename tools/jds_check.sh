@@ -64,8 +64,8 @@ if bash jds_build.sh > "$B/live_build.log" 2>&1; then
   # BATCH CALIBRATE: a new setup (RG-8X 50'), OPEN / SHORT / LOAD over 40m to 10m, one file a band
   rm -rf sdcard; mkdir sdcard
   ./jds_live --fresh --play "feed:2 tap:160,76 tap:160,76 tap:160,112 key:Escape tap:160,112 key:F4 part:open key:Return part:short key:Return part:load key:Return" \
-    && [ "$(ls sdcard/CAL/*/*.cal 2>/dev/null | wc -l)" = 7 ] \
-    && echo "jds_live: batch calibrate 7 HF bands onto the card: 7 files" || bad "jds_live batch calibrate"
+    && [ "$(ls sdcard/CAL/*/*.cal 2>/dev/null | wc -l)" = 8 ] && [ -f "sdcard/CAL/RG-8X 50'/HF-W.cal" ] \
+    && echo "jds_live: batch calibrate 7 HF bands onto the card: 7 BAND files + HF-W.cal" || bad "jds_live batch calibrate"
 else tail -20 "$B/live_build.log"; bad "jds_live build"; fi
 
 step "host unit tests"

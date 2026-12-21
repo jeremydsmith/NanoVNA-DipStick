@@ -45,6 +45,39 @@ static const char jds_tmp_name[] = "CAL/_BATCH.TMP";
 static const uint8_t jds_bands[] = {3, 4, 5, 6, 7, 8, 9, 11, 13, 22};
 #define JDS_NB ((int)sizeof jds_bands)
 
+// ZOOM on Antenna Check: 0 WIDE (find the dip), 1 BAND (the last trims). See jds_sdcal.h.
+uint8_t jds_zoom;
+
+// A calibration file of a setup ("item"): a jds_bands[] entry, alone for its BAND view
+// ("20m.cal"), or with JDS_W for its WIDE view ("2m-W.cal"). HF bands share one WIDE
+// calibration from 40m's wide start to 10m's wide end ("HF-W.cal"): 201 points 122 kHz
+// apart, which the sweep interpolates between; through 50 ft of RG-8X the phase turns
+// about 5 degrees from point to point, so the error is negligible. On 2m and up it would
+// turn 80 degrees, so each of those bands has its own WIDE calibration.
+#define JDS_W   0x10
+#define JDS_HFW 0x1F
+#define JDS_NI  (JDS_NB + 4)                // items in a batch, at most: every band, HF-W, three -W
+static bool jds_hf(int b) { return dt_band_hi(b) < 50000000u; }
+static int jds_item_of(int b) {             // b's file for the view ZOOM is on, or -1
+  for (int i = 0; i < JDS_NB; i++)
+    if (jds_bands[i] == b) return jds_zoom ? i : jds_hf(b) ? JDS_HFW : (i | JDS_W);
+  return -1;
+}
+static void jds_item_range(int it, freq_t *lo, freq_t *hi) {
+  uint8_t z = jds_zoom;
+  jds_zoom = !(it & JDS_W);
+  if (it == JDS_HFW) {
+    freq_t a, b;
+    *lo = (freq_t)-1; *hi = 0;
+    for (int i = 0; i < JDS_NB; i++) if (jds_hf(jds_bands[i])) {
+      dt_view_range(jds_bands[i], &a, &b);
+      if (a < *lo) *lo = a;
+      if (b > *hi) *hi = b;
+    }
+  } else dt_view_range(jds_bands[it & 0x0F], lo, hi);
+  jds_zoom = z;
+}
+
 // Names offered for a new setup; the length in feet goes after the cable
 static const char *const jds_cables[] = {"PORT", "PIGTAIL", "RG-8X", "RG-8", "RG-58", "RG-213", "LMR-400", "KMR-400", "LMR-240"};
 #define JDS_NCABLES ((int)(sizeof jds_cables / sizeof jds_cables[0]))
@@ -56,27 +89,29 @@ static struct {
   uint8_t cur;                       // 0 built-in, else name[cur - 1]
   uint8_t n;                         // setups found on the card
   char name[JDS_SETUP_MAX][JDS_NAME_LEN];
-  uint32_t have;                     // bands with a file for the setup in use, one bit each
+  uint32_t have, havew;              // bands with a BAND / a WIDE file for the setup in use, one bit each
   // BATCH CALIBRATE
   uint16_t pick;                     // the bands ticked, one bit per jds_bands[] entry
   uint8_t cnt, pos, step;            // bands in this batch, the one being measured, its pass
-  uint8_t idx[JDS_NB];               // jds_bands[] entries in this batch
+  uint8_t item[JDS_NI];              // the files this batch makes
   uint8_t saved, done, err;          // files written; the batch finished; the card failed
   uint8_t ret;                       // where the setup list returns to
   // new setup
   uint8_t nc, nf;                    // cable and length chosen
-  char title[16];                    // the calibration step's title
+  char title[24];                    // the calibration step's title
   char note[96];
 } J = {.pick = 0x7F};               // 40m to 10m
 
 static bool jds_mount(void) { return f_mount(fs_volume, "", 1) == FR_OK; }
 
-// "CAL/<setup>/<band>.cal" ('/' in a band's name would be a folder: "GMRS-FRS")
-static void jds_path(char *p, int b) {
+// "CAL/<setup>/<band>.cal", "<band>-W.cal" or "HF-W.cal" ('/' in a band's name would be a folder: "GMRS-FRS")
+static void jds_path(char *p, int it) {
   p = dt_cat(p, "CAL/");
   p = dt_cat(p, J.name[J.cur - 1]);
   *p++ = '/';
-  for (const char *s = dt_bands[b].name; *s; s++) *p++ = *s == '/' ? '-' : *s;
+  if (it == JDS_HFW) p = dt_cat(p, "HF");
+  else for (const char *s = dt_bands[jds_bands[it & 0x0F]].name; *s; s++) *p++ = *s == '/' ? '-' : *s;
+  if (it & JDS_W) p = dt_cat(p, "-W");
   dt_cat(p, ".cal");
 }
 
@@ -128,11 +163,17 @@ static void jds_rec_apply(void) {
 static void jds_scan_have(void) {
   char path[48];
   FILINFO fi;
-  J.have = 0;
+  J.have = J.havew = 0;
   if (!J.cur || !jds_mount()) return;
+  jds_path(path, JDS_HFW);
+  bool hfw = f_stat(path, &fi) == FR_OK && fi.fsize == JDS_REC_SIZE;
   for (int i = 0; i < JDS_NB; i++) {
-    jds_path(path, jds_bands[i]);
-    if (f_stat(path, &fi) == FR_OK && fi.fsize == JDS_REC_SIZE) J.have |= 1u << jds_bands[i];
+    int b = jds_bands[i];
+    jds_path(path, i);
+    if (f_stat(path, &fi) == FR_OK && fi.fsize == JDS_REC_SIZE) J.have |= 1u << b;
+    if (jds_hf(b)) { if (hfw) J.havew |= 1u << b; continue; }
+    jds_path(path, i | JDS_W);
+    if (f_stat(path, &fi) == FR_OK && fi.fsize == JDS_REC_SIZE) J.havew |= 1u << b;
   }
 }
 
@@ -142,7 +183,7 @@ static void jds_scan(void) {
   FILINFO fi;
   char want[JDS_NAME_LEN] = "";
   J.init = 1; J.n = 0; J.cur = 0;
-  if (!jds_mount()) { J.have = 0; return; }
+  if (!jds_mount()) { J.have = J.havew = 0; return; }
   if (f_opendir(&d, "CAL") == FR_OK) {
     while (J.n < JDS_SETUP_MAX && f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
       if (!(fi.fattrib & AM_DIR) || fi.fname[0] == '_' || fi.fname[0] == '.' || strlen(fi.fname) >= JDS_NAME_LEN) continue;
@@ -164,23 +205,26 @@ static void jds_scan(void) {
 }
 
 bool jds_setup_on(void) { if (!J.init) jds_scan(); return J.cur != 0; }
-bool jds_band_have(int b) { return jds_setup_on() && b >= 0 && b < 32 && (J.have >> b & 1); }
+bool jds_band_have(int b) {                // a file for b's view as ZOOM is now
+  return jds_setup_on() && b >= 0 && b < 32 && ((jds_zoom ? J.have : J.havew) >> b & 1);
+}
 static const char *jds_setup_name(void) { return J.cur ? J.name[J.cur - 1] : "Built-in"; }
 
 int jds_band_load(int b) {
   char path[48];
   UINT r = 0;
-  if (!jds_band_have(b) || !jds_mount()) return -1;
-  jds_path(path, b);
+  int it = jds_item_of(b);
+  if (it < 0 || !jds_band_have(b) || !jds_mount()) return -1;
+  jds_path(path, it);
   bool ok = f_open(fs_file, path, FA_READ) == FR_OK;
   if (ok) { ok = f_read(fs_file, JDS_REC, JDS_REC_SIZE, &r) == FR_OK && r == JDS_REC_SIZE; f_close(fs_file); }
   // (R) A file made for another range (before the band margin changed, say) is not used:
   // its points would not be the sweep's, and the view would be interpolated or uncalibrated
   freq_t lo, hi;
-  dt_view_range(b, &lo, &hi);
+  jds_item_range(it, &lo, &hi);
   if (ok && jds_rec_ok() && JDS_REC_F0 == lo && JDS_REC_F1 == hi) { jds_rec_apply(); return JDS_SD_SLOT; }
   // Unreadable: forget it, and put a whole record back in place of what was half read
-  J.have &= ~(1u << b);
+  if (jds_zoom) J.have &= ~(1u << b); else J.havew &= ~(1u << b);
   { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); }
   cal_status &= ~CALSTAT_APPLY;
   return -1;
@@ -229,7 +273,7 @@ static bool jds_tmp_io(int part, int pos, bool wr) {
   UINT n = 0;
   if (!jds_mount()) return false;
   if (f_open(fs_file, jds_tmp_name, wr ? FA_OPEN_ALWAYS | FA_WRITE : FA_READ) != FR_OK) return false;
-  bool ok = f_lseek(fs_file, (FSIZE_t)(part * JDS_NB + pos) * JDS_PTS_BYTES) == FR_OK;
+  bool ok = f_lseek(fs_file, (FSIZE_t)(part * JDS_NI + pos) * JDS_PTS_BYTES) == FR_OK;
   float (*d)[2] = cal_data[jds_part[part]];
   if (ok) ok = (wr ? f_write(fs_file, d, JDS_PTS_BYTES, &n) : f_read(fs_file, d, JDS_PTS_BYTES, &n)) == FR_OK && n == JDS_PTS_BYTES;
   return f_close(fs_file) == FR_OK && ok;
@@ -239,7 +283,7 @@ static bool jds_tmp_io(int part, int pos, bool wr) {
 // Returns DipStick's wrong-part verdict (0 right), or -1 when the card fails.
 static int jds_batch_one(int pos) {
   freq_t lo, hi;
-  dt_view_range(jds_bands[J.idx[pos]], &lo, &hi);
+  jds_item_range(J.item[pos], &lo, &hi);
   set_sweep_points(SWEEP_POINTS_MAX);
   set_sweep_frequency(ST_START, lo);
   set_sweep_frequency(ST_STOP, hi);
@@ -258,7 +302,7 @@ static bool jds_batch_keep(int pos) {
   dt_cal_repair();                                 // spikes where the generator changes mode
   current_props._reserved = 0;                     // made on this unit
   jds_rec_seal();
-  jds_path(path, jds_bands[J.idx[pos]]);
+  jds_path(path, J.item[pos]);
   if (!jds_mount() || f_open(fs_file, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
   bool ok = f_write(fs_file, JDS_REC, JDS_REC_SIZE, &w) == FR_OK && w == JDS_REC_SIZE;
   if (f_close(fs_file) != FR_OK || !ok) return false;
@@ -270,9 +314,11 @@ static void jds_batch_title(void) {
   char *p = J.title;
   if (J.err) { strcpy(p, "CARD ERROR"); return; }
   if (U.cal_busy || U.cal_warn || J.err) {
-    p = dt_cat(p, dt_bands[jds_bands[J.idx[J.pos]]].name);
+    int it = J.item[J.pos];
+    p = dt_cat(p, it == JDS_HFW ? "HF" : dt_bands[jds_bands[it & 0x0F]].name);
+    if (it & JDS_W) p = dt_cat(p, " wide");
     *p++ = ' '; p = dt_fmt_uint(p, J.pos + 1); *p++ = '/'; dt_fmt_uint(p, J.cnt);
-  } else { p = dt_fmt_uint(p, J.cnt); dt_cat(p, J.cnt == 1 ? " BAND" : " BANDS"); }
+  } else { p = dt_fmt_uint(p, J.cnt); dt_cat(p, J.cnt == 1 ? " FILE" : " FILES"); }
 }
 
 static void jds_batch_done(void) {
@@ -325,7 +371,10 @@ static void jds_batch_start(void) {
   if (!J.cur) { dt_go(V_JDS_SETUP, 0); J.ret = V_JDS_BATCH; return; }
   if (!jds_mount()) { strcpy(J.note, "No SD card. The calibrations are kept on the card."); U.dirty = true; return; }
   J.cnt = 0;
-  for (int i = 0; i < JDS_NB; i++) if (J.pick >> i & 1) J.idx[J.cnt++] = (uint8_t)i;
+  bool hf = false;                                 // each band's BAND view, then the WIDE views
+  for (int i = 0; i < JDS_NB; i++) if (J.pick >> i & 1) { J.item[J.cnt++] = (uint8_t)i; hf |= jds_hf(jds_bands[i]); }
+  if (hf) J.item[J.cnt++] = JDS_HFW;
+  for (int i = 0; i < JDS_NB; i++) if ((J.pick >> i & 1) && !jds_hf(jds_bands[i])) J.item[J.cnt++] = (uint8_t)(i | JDS_W);
   if (!J.cnt) { strcpy(J.note, "Tick at least one band."); U.dirty = true; return; }
   f_unlink(jds_tmp_name);
   U.cal_range = JDS_CAL_BATCH;
@@ -343,6 +392,16 @@ static bool jds_batch_back(void) {
   if (jds_mount()) f_unlink(jds_tmp_name);
   dt_go(V_JDS_BATCH, 0);
   return true;
+}
+
+// SETUP on Antenna Check: the setup list, back to the band
+static void jds_setup_from_check(void) { J.ret = V_CHECK; J.note[0] = 0; jds_scan(); dt_go(V_JDS_SETUP, J.cur); }
+
+// ZOOM on Antenna Check: the other view, with its own calibration
+static void jds_zoom_toggle(void) {
+  jds_zoom ^= 1;
+  if (dt_band >= 0) dt_select_band(dt_band);
+  U.have = false; U.dirty = true;
 }
 
 // CAL on Antenna Check with a setup in use: the batch list, with this band ticked

@@ -100,6 +100,10 @@ typedef struct {
 #ifdef JDS_SETUPS
   const char *setup;           // JDS: the setup the calibration was made through, shown in place of CAL OK
 #endif
+#ifdef JDS_BAND_MARGIN
+  const char *axis;                 // JDS: the chart's unit line, with the view ("MHz . BAND")
+  uint8_t zoom;                     // JDS: the BAND view is on
+#endif
   int8_t cal;                  // 1 ok, 2 starter (approximate), 0 none, -1 not shown
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use

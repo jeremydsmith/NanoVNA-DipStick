@@ -862,7 +862,14 @@ static void dt_build_model(void) {
     // A result saved on the custom range belongs to the range it was swept on, not to whatever is typed now
     if (ref && dt_band == DT_BAND_CUSTOM && (ref->f0 != frequency0 || ref->f1 != frequency1)) { ref = NULL; U.cmp_seq = 0; }
 #endif
+#ifdef JDS_BAND_MARGIN
+    // JDS: SETUP, BAND, and ZOOM (BAND view) or WIDE (back out); the band steps through BAND
+    dt_set_keys("MENU", JDS_ON ? "SETUP" : DT_KEY_DOWN, ref ? "CLEAR" : "BAND", jds_zoom ? "WIDE" : "ZOOM");
+    M.zoom = jds_zoom;
+    M.axis = jds_zoom ? "MHz " MDOT " BAND" : JDS_ON && dt_band >= 0 && jds_hf(dt_band) ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE";
+#else
     dt_set_keys("MENU", DT_KEY_DOWN, ref ? "CLEAR" : "BAND", DT_KEY_UP);
+#endif
     M.keys[4] = M.uncal ? "CAL" : "SAVE";
     if (ref) {
       static char title[16], lbl[24];          // "COMPARE #65535"
@@ -3220,12 +3227,17 @@ static void dt_key(int k) {
   switch (U.view) {
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
     if (k == 0) dt_go(V_MENU, M_CHECK);
+#ifdef JDS_BAND_MARGIN
+    if (k == 1) { if (JDS_ON) jds_setup_from_check(); else dt_band_step(-1); }   // JDS: SETUP
+    if (k == 3) jds_zoom_toggle();                                            // JDS: ZOOM / WIDE
+#else
     if (k == 1) dt_band_step(-1);
+    if (k == 3) dt_band_step(1);
+#endif
     if (k == 2) {
       if (U.cmp_seq) { U.cmp_seq = 0; U.dirty = true; }   // CLEAR the saved curve
       else dt_go(V_GROUPS, 0);
     }
-    if (k == 3) dt_band_step(1);
     if (k == 4) {
 #ifdef JDS_SETUPS
       if (!dt_cal_ok() && JDS_ON && dt_band >= 0) jds_batch_open_band(dt_band); else   // JDS: CAL with a setup: Batch Calibrate

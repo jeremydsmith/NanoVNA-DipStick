@@ -590,8 +590,14 @@ static void build_check(const dt_model_t *m) {
     dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, dir ? T->accent_text : T->good, DT_LEFT, dt_strdup(line));
 #if !DT_SMALL        // 2.8": no room beside the hint
     if (m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE)) {
+#ifdef JDS_BAND_MARGIN
+      bool z = m->zoom;                              // JDS: in the BAND view, say how to find it
+      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, "dip is outside");
+      dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, z ? "the band: WIDE" : "the sweep");
+#else
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, "dip is outside");
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, "the sweep");
+#endif
     } else if (dir) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
@@ -660,7 +666,11 @@ static void build_check(const dt_model_t *m) {
   dt_fmt_fixed(b1, m->f0 / 1e6f, 3);
   dt_fmt_fixed(b2, m->f1 / 1e6f, 3);
   dt_text(G_X, G_Y + G_H + 4, &dt_font_small, T->muted, DT_LEFT, dt_strdup(b1));
+#ifdef JDS_BAND_MARGIN
+  dt_text(DT_W / 2, G_Y + G_H + 4, &dt_font_small, T->muted, DT_CENTER, m->axis ? m->axis : "MHz");   // JDS: the view
+#else
   dt_text(DT_W / 2, G_Y + G_H + 4, &dt_font_small, T->muted, DT_CENTER, "MHz");
+#endif
   dt_text(G_X + G_W, G_Y + G_H + 4, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
 #endif
 }
