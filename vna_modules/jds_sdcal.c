@@ -56,13 +56,14 @@ uint8_t jds_zoom;
 
 // A calibration file of a setup ("item"): a jds_bands[] entry, alone for its BAND view
 // ("20m.cal"), or with JDS_W for its WIDE view ("2m-W.cal"). HF bands share one WIDE
-// calibration from 40m's wide start to 10m's wide end ("HF-W.cal"): 201 points 122 kHz
-// apart, which the sweep interpolates between; through 50 ft of RG-8X the phase turns
+// calibration from 6.0 MHz (under 40m's wide start) to 10m's wide end ("HF-W.cal"): 201 points
+// 126 kHz apart, which the sweep interpolates between; through 50 ft of RG-8X the phase turns
 // about 5 degrees from point to point, so the error is negligible. On 2m and up it would
 // turn 80 degrees, so each of those bands has its own WIDE calibration.
 #define JDS_W   0x10
 #define JDS_HFW 0x1F
 #define JDS_NI  (JDS_NB + 4)                // items in a batch, at most: every band, HF-W, three -W
+#define JDS_HFW_LO 6000000u                 // HF-W starts here, under 40m's WIDE view, so < has room on 40m too
 static bool jds_hf(int b) { return dt_band_hi(b) < 50000000u; }
 static int jds_item_of(int b) {             // b's file for the view ZOOM is on, or -1
   for (int i = 0; i < JDS_NB; i++)
@@ -80,6 +81,7 @@ static void jds_item_range(int it, freq_t *lo, freq_t *hi) {
       if (a < *lo) *lo = a;
       if (b > *hi) *hi = b;
     }
+    if (*lo > JDS_HFW_LO) *lo = JDS_HFW_LO;
   } else dt_view_range(jds_bands[it & 0x0F], lo, hi);
   jds_zoom = z;
 }

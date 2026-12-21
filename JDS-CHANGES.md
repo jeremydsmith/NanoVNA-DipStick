@@ -195,7 +195,12 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   band list. While comparing with a saved result, SAVE reads CLEAR.
 - Cost: 428 bytes.
 
-Part A free now: 18,716 bytes. Fixed RAM: 24,960 of 32,768.
+- The band and setup in the status bar are yellow on Antenna Check, where
+  they can be tapped.
+- HF-W.cal starts at 6.0 MHz (was 40m's wide start, 6.64), so < slides 40m
+  down to 6.000 to 7.015 MHz. Calibrate again after this change.
+
+Part A free now: 18,680 bytes. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
