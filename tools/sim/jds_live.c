@@ -407,7 +407,7 @@ static int jl_play(const char *script) {
     } else { fprintf(stderr, "play: unknown action %s\n", tok); free(s); return 1; }
     if (getenv("JL_TRACE")) {                      // JL_TRACE=1: the screen and its keys after each action
       dt_build_model();
-      static const char *const jl_views[] = {"FILTER", "CHOKE", "J_SETUP", "J_BATCH", "J_NEW"};   // past dt_sim.c's names
+      static const char *const jl_views[] = {"FILTER", "CHOKE", "J_SETUP", "J_BATCH", "J_NEW", "J_SUM"};   // past dt_sim.c's names
       int nv = (int)(sizeof view_name / sizeof view_name[0]);
       printf("%-14s -> %-9s keys:", tok, U.view < nv ? view_name[U.view] : U.view - nv < 5 ? jl_views[U.view - nv] : "?");
       for (int i = 0; i < 5; i++) printf(" [%s]", M.keys[i] ? M.keys[i] : "");

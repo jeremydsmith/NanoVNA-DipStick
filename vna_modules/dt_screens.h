@@ -47,6 +47,9 @@ enum {
   DT_SCR_HELP,         // help text for a screen (note), paragraphs split by '\n'
   DT_SCR_COAXT,        // Coax Test: length, open, short, Z0 and VF
   DT_SCR_FILTER,       // Filter Check: what the filter between the ports passes and blocks (DT_S21)
+#ifdef JDS_CUT
+  DT_SCR_JDS_SUM,      // JDS: trim summary, one page of text for a photo
+#endif
 };
 
 enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT,
@@ -180,6 +183,8 @@ typedef struct {
   const char *kp_hint;         // JDS: the line under the entry, in place of "Type it, then press kHz or MHz"
   float cut_cm;                // JDS: cm per leg to the target: > 0 cut, < 0 add, 0 none
   uint8_t cut_learned;         // JDS: from the last cut, not the half-wave estimate
+  const char *sum[28];         // JDS: trim summary lines: "#" a heading, '\t' between table cells
+  uint8_t sum_n;
 #endif
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];

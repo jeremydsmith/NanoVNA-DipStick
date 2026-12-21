@@ -74,9 +74,26 @@ static char *jds_2(char *p, unsigned v) { *p++ = (char)('0' + v / 10 % 10); *p++
 static char *jds_csv_f(char *p, float v, int dec) { if (v < 0) { *p++ = '-'; v = -v; } p = dt_fmt_fixed(p, v, dec); *p++ = ','; return p; }
 static char *jds_csv_s(char *p, const char *s) { while (*s) { *p++ = *s == ',' ? ' ' : *s; s++; } *p++ = ','; return p; }
 
+// The last cuts and SAVEs since power-on, for the trim summary (the card's log keeps them all)
+#define JDS_HN 12
+typedef struct { uint8_t band, ok; char ev; uint16_t hm; float cut; freq_t dip; uint16_t sd, st; } jds_hist_t;
+static jds_hist_t jds_hist[JDS_HN];
+static uint8_t jds_hist_n;                         // entries written, ever (the ring keeps the last JDS_HN)
+static uint16_t jds_swr100(float s) { return s < 99 ? (uint16_t)(s * 100 + 0.5f) : 9900; }
+
+static void jds_hist_add(const char *event, float cut, DWORD t) {
+  jds_hist_t *h = &jds_hist[jds_hist_n++ % JDS_HN];
+  h->band = (uint8_t)dt_band; h->ev = event[0]; h->cut = cut; h->hm = (uint16_t)(t >> 5 & 0x7FF);
+  h->ok = jds_dip_usable();
+  h->dip = h->ok ? U.res.f_dip : 0; h->sd = h->ok ? jds_swr100(U.res.swr) : 0; h->st = 0;
+  if (h->ok) { float s, r, x; dt_at_freq(jds_check_target(), &s, &r, &x); h->st = jds_swr100(s); }
+}
+
 // One row: when, band, setup, view, what happened, and the reading at that moment
 static void jds_log(const char *event, float cut) {
-  if (dt_band < 0 || !jds_mount()) return;
+  if (dt_band < 0) return;
+  jds_hist_add(event, cut, jds_now());
+  if (!jds_mount()) return;
   static const char head[] = "date,time,band,setup,view,event,cut_cm_per_leg,dip_mhz,swr_at_dip,r_ohm,x_ohm,"
                              "target_mhz,target,swr_at_target,calibration\r\n";
   static char b[200];                              // (review) static: off the UI thread's stack
@@ -181,6 +198,81 @@ static void jds_cut_enter(int dir) {
 // SAVE on Antenna Check: a row in the trim log (DipStick keeps its own saved result too)
 static void jds_log_save(void) {
   jds_log("SAVE", 0);
+}
+
+//------------------------------------------------------------------------------
+// Trim summary: everything about this band's trimming on one screen, for a photo to
+// analyse elsewhere (tap the big SWR on Antenna Check)
+//------------------------------------------------------------------------------
+static char jds_sb[1100];
+static char *jds_sp;
+static void jds_line(const char *s) { if (M.sum_n < 28) M.sum[M.sum_n++] = s; }
+static char *jds_put(const char *s) { while (*s && jds_sp < jds_sb + sizeof jds_sb - 2) *jds_sp++ = *s++; *jds_sp = 0; return jds_sp; }
+static char *jds_num(float v, int dec) {
+  char t[16], *p = t;
+  if (v < 0) { *p++ = '-'; v = -v; }
+  *dt_fmt_fixed(p, v, dec) = 0;
+  return jds_put(t);
+}
+static const char *jds_begin(void) { return jds_sp; }
+static void jds_end(const char *start) { jds_sp++; jds_line(start); }   // close the line, keep its start
+
+static void jds_sum_model(void) {
+  M.screen = DT_SCR_JDS_SUM; M.title = "TRIM SUMMARY"; M.cal = dt_cal_state();
+  M.band = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+  jds_sp = jds_sb; jds_sb[0] = 0;
+  const char *l;
+  int b = dt_band;
+  if (b < 0) { jds_line("No band chosen."); dt_set_keys("BACK", NULL, NULL, NULL); return; }
+  freq_t tg = jds_check_target();
+  bool rough = !dt_cal_ok() || cal_frequency0 != frequency0 || cal_frequency1 != frequency1;
+
+  l = jds_begin(); jds_put("#"); jds_put(dt_bands[b].name); jds_put("  "); jds_put(jds_setup_name());
+  jds_put(jds_zoom ? "  BAND view" : "  WIDE view"); jds_end(l);
+  l = jds_begin(); jds_put("Band "); jds_num(dt_band_lo(b) / 1e6f, 3); jds_put(" to "); jds_num(dt_band_hi(b) / 1e6f, 3);
+  jds_put(" MHz"); jds_end(l);
+  l = jds_begin(); jds_put("Sweep "); jds_num(frequency0 / 1e6f, 3); jds_put(" to "); jds_num(frequency1 / 1e6f, 3);
+  jds_put(", "); jds_put(dt_cal_ok() ? (rough ? "cal rough" : "cal own") : "NO CAL"); jds_end(l);
+  l = jds_begin(); jds_put("Target "); jds_num(tg / 1e6f, 4); jds_put(" MHz, ");
+  jds_put(!dt_target_freq ? "center" : dt_target_freq == dt_mode_target(b, dt_mode) ? dt_mode_name(dt_mode) : "typed"); jds_end(l);
+
+  l = jds_begin(); jds_put("#NOW"); jds_end(l);
+  if (jds_dip_usable()) {
+    float s, r, x, slo, shi;
+    dt_at_freq(tg, &s, &r, &x);
+    l = jds_begin(); jds_put("Dip "); jds_num(U.res.f_dip / 1e6f, 4); jds_put(" MHz, SWR "); jds_num(U.res.swr < 99 ? U.res.swr : 99, 2); jds_end(l);
+    l = jds_begin(); jds_put("At dip R "); jds_num(U.res.r, 1); jds_put(", X "); jds_num(U.res.x, 1); jds_put(" ohm"); jds_end(l);
+    l = jds_begin(); jds_put("At target SWR "); jds_num(s < 99 ? s : 99, 2); jds_put(", R "); jds_num(r, 1); jds_put(", X "); jds_num(x, 1); jds_end(l);
+    dt_at_freq(dt_band_lo(b), &slo, &r, &x); dt_at_freq(dt_band_hi(b), &shi, &r, &x);
+    l = jds_begin(); jds_put("Band edges SWR "); jds_num(slo < 99 ? slo : 99, 2); jds_put(" / "); jds_num(shi < 99 ? shi : 99, 2); jds_end(l);
+    bool lr; float cm = jds_cut_cm(U.res.f_dip, tg, &lr);
+    l = jds_begin(); jds_put(cm >= 0 ? "Suggest CUT " : "Suggest ADD "); jds_num(cm < 0 ? -cm : cm, 1); jds_put(" cm/leg, ");
+    if (lr) { jds_put("rate "); jds_num(K.rate[b] * 1000, 1); jds_put(" kHz/cm"); }
+    else { jds_put("estimate"); }
+    jds_end(l);
+  } else { l = jds_begin(); jds_put("No dip in this sweep"); jds_end(l); }
+
+  l = jds_begin(); jds_put("#CUTS AND SAVES, "); jds_put(dt_bands[b].name); jds_end(l);
+  l = jds_begin(); jds_put("time\tevent\tcm\tdip MHz\tSWR dip\tSWR tgt"); jds_end(l);
+  int n = jds_hist_n < JDS_HN ? jds_hist_n : JDS_HN, rows = 0;
+  for (int i = 0; i < n; i++) {
+    jds_hist_t *h = &jds_hist[(jds_hist_n - n + i) % JDS_HN];
+    if (h->band != b) continue;
+    rows++;
+    l = jds_begin();
+    char t[6] = {(char)('0' + (h->hm >> 6) / 10), (char)('0' + (h->hm >> 6) % 10), ':',
+                 (char)('0' + (h->hm & 63) / 10), (char)('0' + (h->hm & 63) % 10), 0};
+    jds_put(t); jds_put("\t");
+    jds_put(h->ev == 'C' ? "CUT" : h->ev == 'A' ? "ADDED" : "SAVE"); jds_put("\t");
+    if (h->ev == 'S') jds_put("-"); else jds_num(h->cut < 0 ? -h->cut : h->cut, 1);
+    jds_put("\t");
+    if (h->ok) { jds_num(h->dip / 1e6f, 4); jds_put("\t"); jds_num(h->sd / 100.0f, 2); jds_put("\t"); jds_num(h->st / 100.0f, 2); }
+    else jds_put("no dip");
+    jds_end(l);
+  }
+  if (!rows) { l = jds_begin(); jds_put("None yet: tap the CUT line after a cut, or SAVE"); jds_end(l); }
+  l = jds_begin(); jds_put("#"); jds_put(dt_bands[b].name); jds_put(" DipStick K1KFX, take a photo"); jds_end(l);
+  dt_set_keys("BACK", NULL, NULL, NULL);
 }
 
 #endif // JDS_CUT

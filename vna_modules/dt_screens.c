@@ -543,6 +543,42 @@ static int graph_y(float swr) {
 #else
 #define JDS_SWR_DEC 2
 #endif
+#ifdef JDS_CUT
+// JDS: the trim summary. Plain lines; "#..." a heading in yellow with a rule; cells split by
+// '\t' go in fixed columns (the history table).
+static void build_jds_sum(const dt_model_t *m) {
+  static const int16_t col[6] = {6, 52, 104, 148, 222, 272};
+  int y = DT_STATUS_H + 4;
+  for (int i = 0; i < m->sum_n && y < DT_KEYS_Y - 15; i++) {
+    const char *l = m->sum[i];
+    if (l[0] == '#') {
+      if (i) y += 3;
+      dt_text(6, y, &dt_font_small, T->accent_text, DT_LEFT, l + 1);
+      dt_hline(0, y + 15, DT_W, 1, T->rule);
+      y += 19;
+      continue;
+    }
+    if (!strchr(l, '\t')) {                       // a plain line: whole (the strings outlive the frame)
+      dt_text(6, y, &dt_font_small, T->text, DT_LEFT, l);
+      y += 16;
+      continue;
+    }
+    char cell[24];
+    int c = 0;
+    while (*l && c < 6) {
+      int n = 0;
+      while (*l && *l != '\t' && n < (int)sizeof cell - 1) cell[n++] = *l++;
+      cell[n] = 0;
+      if (*l == '\t') l++;
+      dt_text(col[c], y, &dt_font_small, T->text, DT_LEFT, dt_strdup(cell));
+      if (!*l) break;
+      c++;
+    }
+    y += 16;
+  }
+}
+#endif
+
 static void build_check(const dt_model_t *m) {
   char b1[32], b2[32];
   // Hero row: big SWR
@@ -2106,6 +2142,9 @@ void dt_screen_build(const dt_model_t *m) {
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;
 #endif
     case DT_SCR_HELP:     status_bar(m); build_help(m); break;
+#ifdef JDS_CUT
+    case DT_SCR_JDS_SUM:  status_bar(m); build_jds_sum(m); soft_keys(m); break;   // JDS
+#endif
 #ifndef JDS_TRIM_CABLE
     case DT_SCR_COAXT:    status_bar(m); build_coaxt(m); break;
 #endif

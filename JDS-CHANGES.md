@@ -259,7 +259,20 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - Test plan: the Makefile's two-step install; the card-pulled check split
   into "out at power-on" and "pulled while on"; `dtstack` after trimming.
 
-Part A free now: 16,760 bytes. Fixed RAM: 24,960 of 32,768.
+### Trim summary (for a photo)
+
+- Saved Results has a SUMMARY key: one screen of text about the band in use,
+  laid out for a phone photo to analyse elsewhere (Claude, say):
+  - band, setup, view, band edges, sweep and calibration quality, target;
+  - now: dip and its SWR, R and X at the dip and the target, band-edge SWR,
+    the suggested cut and whether its rate is learned;
+  - a table of this band's cuts and SAVEs since power-on (the last 12 of
+    all bands are kept in RAM): time, event, cm, dip, SWR at dip, SWR at
+    target. The card's LOG/TRIM.CSV keeps everything.
+- BACK returns to Saved Results.
+- Cost: about 2.6 KB of flash, 1.5 KB of RAM (text buffer and history).
+
+Part A free now: 14,136 bytes. Fixed RAM: 26,640 of 32,768. Fixed RAM: 24,960 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

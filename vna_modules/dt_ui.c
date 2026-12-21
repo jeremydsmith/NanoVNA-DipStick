@@ -51,7 +51,7 @@ void lcd_set_flip(bool flip);
 enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV,
        V_CUSTOM,     // V_CUSTOM: BANDS > Custom range (only with DT_CUSTOM_RANGE)
        V_FILTER, V_CHOKE,
-       V_JDS_SETUP, V_JDS_BATCH, V_JDS_NEW };   // JDS: jds_sdcal.c's screens   // Filter Check and Choke Check on PORT 2 (only with DT_S21)
+       V_JDS_SETUP, V_JDS_BATCH, V_JDS_NEW, V_JDS_SUM };   // JDS: jds_sdcal.c's screens   // Filter Check and Choke Check on PORT 2 (only with DT_S21)
 
 // Main menu entries
 // Cable Check coax types: velocity factor (typical; foam and solid versions differ)
@@ -883,6 +883,9 @@ static void dt_build_model(void) {
 #ifdef JDS_SETUPS
   case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_model(); break;   // JDS
 #endif
+#ifdef JDS_CUT
+  case V_JDS_SUM: jds_sum_model(); break;          // JDS: trim summary
+#endif
   case V_CHECK: {
     M.screen = DT_SCR_CHECK; M.title = "ANTENNA CHECK";
     M.band = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
@@ -1529,8 +1532,15 @@ static void dt_build_model(void) {
                : "Nothing saved yet. In Antenna Check, press SAVE to keep a result to compare against later.";
     M.key_wide_last = 1;
     // Armed: "CONFIRM", not "DELETE?": the key font (dt_font_bodyb) has no '?', which vanished
+#ifdef JDS_CUT
+    // JDS: SUMMARY, the trim summary of the band in use, one screen for a photo
+    M.key_wide_last = 0;
+    if (n) dt_set_keys("MENU", U.del_armed ? "CONFIRM" : "DELETE", "COMPARE", "SUMMARY");
+    else   dt_set_keys("MENU", "SUMMARY", NULL, NULL);
+#else
     if (n) dt_set_keys("MENU", U.del_armed ? "CONFIRM" : "DELETE", "COMPARE", NULL);
     else   dt_set_keys("MENU", NULL, NULL, NULL);
+#endif
     break;
   }
   }
@@ -2673,6 +2683,9 @@ static void dt_back(void) {
 #ifdef JDS_SETUPS
     case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_back(); break;   // JDS
 #endif
+#ifdef JDS_CUT
+    case V_JDS_SUM:   dt_go(V_SAVED, 0); break;     // JDS
+#endif
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
@@ -3356,6 +3369,9 @@ static void dt_key(int k) {
 #ifdef JDS_SETUPS
   case V_JDS_SETUP: case V_JDS_BATCH: case V_JDS_NEW: jds_key(k); break;   // JDS
 #endif
+#ifdef JDS_CUT
+  case V_JDS_SUM: if (k == 0) dt_go(V_SAVED, 0); break;   // JDS: BACK
+#endif
   case V_MULTI:
     if (U.multi_busy) break;
     if (k == 0) dt_back();
@@ -3391,6 +3407,9 @@ static void dt_key(int k) {
     dt_back();
     break;
   case V_SAVED:
+#ifdef JDS_CUT
+    if (k == (dt_saved_count() ? 3 : 1)) { dt_go(V_JDS_SUM, 0); break; }   // JDS: SUMMARY
+#endif
     if (!dt_saved_count() || k == 0) { dt_back(); break; }
     if (k == 1) {
       if (!U.del_armed) U.del_armed = 1;            // first press asks, second deletes
