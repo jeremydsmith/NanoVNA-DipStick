@@ -144,7 +144,19 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   said "No calibration saved yet" with 14 files on the card).
 - Part A: 20,572 bytes free.
 
-Part A free now: 20,572 bytes. Fixed RAM: 24,800 of 32,768.
+### Settings: US and 50 ohm only; About credits this fork
+
+- `JDS_US_ONLY`: ITU Region 2 (the US band plan) at every start; no ITU
+  region row in Settings.
+- `JDS_REF50`: the 50 ohm reference at every start (a 75 ohm choice saved
+  before is cleared); no Reference row in Settings.
+- `JDS_ABOUT`: About keeps DipStick's credits (Dude Tested and Friends,
+  NanoVNA-D by DiSlord, NanoVNA by edy555, fonts, NanoAnalyzer) and adds:
+  "K1KFX edition: cable setups on the SD card, one-pass Calibrate, ZOOM, and
+  SPLIT / DATA / VOICE targets. Changes by K1KFX with Claude (Anthropic)."
+- Cost: 228 bytes.
+
+Part A free now: 20,344 bytes. Fixed RAM: 24,800 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

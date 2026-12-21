@@ -11,6 +11,9 @@
 #define JDS_TRIM_HELP         // the help pages (and the "?" on titles)
 #define JDS_TRIM_STARS        // the SWR stars (Choke Check keeps its rating squares)
 #define JDS_TRIM_QR           // the QR codes on the About screen
+#define JDS_REF50             // 50 ohm reference always; no Reference row in Settings
+#define JDS_US_ONLY           // ITU Region 2 (US band plan) always; no ITU row in Settings
+#define JDS_ABOUT             // About adds this fork's credit line
 #define JDS_TRIM_BADGE        // the "DT" badge at the left of every status bar
 #define JDS_TRIM_BW           // the 2:1 WIDTH row on Antenna Check
 #define JDS_TRIM_CABLE        // Cable Check and Coax Test (code and menu row)

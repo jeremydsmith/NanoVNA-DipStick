@@ -1121,6 +1121,7 @@ static void dt_build_model(void) {
 #else
            : "CHANGE steps through each setting. Screen: pick Flipped if the picture is upside down with the ports on top.";
 #endif
+    JDS_HIDE_ROW();                                // JDS: no ITU region or Reference row
     dt_set_keys("MENU", "UP", "DOWN", "CHANGE");
     break;
   }
@@ -1625,7 +1626,14 @@ void dt_ui_enter(void) {
 void dt_ui_start(void) {
   DT_LOG("dt start flags %x band %d", DT_CFG_FLAGS, DT_CFG_BAND);
   U.cab_loss_hf = U.cab_loss_vhf = U.cab_loss_band = -1; U.cab_band = -1;   // Cable Check: nothing measured yet (0 is 160m)
+#ifdef JDS_REF50
+  DT_CFG_FLAGS &= (uint8_t)~DT_FLAG_Z75;           // JDS: 50 ohm reference, always (no Reference row)
+#endif
+#ifdef JDS_US_ONLY
+  dt_itu_apply(DT_ITU_R2);                         // JDS: the US band plan, always (no ITU row in Settings)
+#else
   dt_itu_apply(dt_itu_load());                     // band edges + MODE table for the saved region
+#endif
 #ifdef DT_CUSTOM_RANGE
   dt_custom_load();                                // the custom range, if one was kept
 #endif

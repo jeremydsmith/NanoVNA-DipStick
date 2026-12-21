@@ -1149,6 +1149,11 @@ static void build_about(const dt_model_t *m) {
             DT_SMALL ? "Free and open source (GPL). Built on NanoVNA-D by DiSlord."
                      : "Free and open source (GPL). Built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", DT_SMALL ? 16 : 18) + 8;
 #endif
+#ifdef JDS_ABOUT
+  // JDS: this fork's line, under DipStick's own credits
+  y += wrap(18, y, DT_W - 36, &dt_font_body, T->accent_text,
+            "K1KFX edition: cable setups on the SD card, one-pass Calibrate, ZOOM, and SPLIT / DATA / VOICE targets. Changes by K1KFX with Claude (Anthropic).", 18) + 8;
+#endif
 #if !DT_SMALL
   y += wrap(18, y, DT_W - 36, &dt_font_small, T->muted,
             "Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", 15) + 10;

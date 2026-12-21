@@ -51,6 +51,12 @@ static uint32_t jds_hidden(uint8_t view) {
 #ifdef JDS_TRIM_ADV
   if (view == V_MENU) h |= 1u << M_CAL;            // under Advanced: Calibrate in H4
 #endif
+#ifdef JDS_US_ONLY
+  if (view == V_SETTINGS) h |= 1u << S_ITU;        // the US band plan only
+#endif
+#ifdef JDS_REF50
+  if (view == V_SETTINGS) h |= 1u << S_REF;        // 50 ohm only
+#endif
   (void)view;
   return h;
 }
