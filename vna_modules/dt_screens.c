@@ -134,7 +134,11 @@ static void status_bar(const dt_model_t *m) {
 #ifdef JDS_PAN
     dt_sb_cal[0] = (int16_t)r; dt_sb_cal[1] = (int16_t)(r + w);
 #endif
+#ifdef JDS_PAN
+    dt_text(r + 6, 5, &dt_font_small, m->cal != 1 ? T->warn : m->sb_tap ? T->accent_text : T->text, DT_LEFT, s);   // JDS: yellow where it can be tapped
+#else
     dt_text(r + 6, 5, &dt_font_small, m->cal == 1 ? T->text : T->warn, DT_LEFT, s);
+#endif
     dt_vline(r, 0, h, 1, T->border);
   }
   if (m->band) {
@@ -143,7 +147,11 @@ static void status_bar(const dt_model_t *m) {
 #ifdef JDS_PAN
     dt_sb_band[0] = (int16_t)r; dt_sb_band[1] = (int16_t)(r + w);
 #endif
+#ifdef JDS_PAN
+    dt_text(r + 6, 5, &dt_font_small, m->sb_tap ? T->accent_text : T->text, DT_LEFT, m->band);   // JDS
+#else
     dt_text(r + 6, 5, &dt_font_small, T->text, DT_LEFT, m->band);
+#endif
     dt_vline(r, 0, h, 1, T->border);
   }
   dt_hline(0, h - 1, DT_W, 1, T->border);

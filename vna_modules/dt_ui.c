@@ -878,6 +878,7 @@ static void dt_build_model(void) {
 #ifdef JDS_PAN
     // JDS: < > slide the sweep; the setup and the band are tapped in the status bar
     dt_set_keys("MENU", DT_KEY_LEFT, DT_KEY_RIGHT, jds_zoom ? "WIDE" : "ZOOM");
+    M.sb_tap = 1;
     { bool rough = dt_cal_ok() && (cal_frequency0 != frequency0 || cal_frequency1 != frequency1);   // between calibration points
       M.axis = jds_zoom ? (rough ? "MHz " MDOT " BAND, ROUGH" : "MHz " MDOT " BAND")
                         : (rough ? "MHz " MDOT " WIDE, ROUGH" : "MHz " MDOT " WIDE"); }
