@@ -85,6 +85,8 @@ static void jds_path(char *p, int b) {
 //------------------------------------------------------------------------------
 #ifdef PROPERTIES_MAGIC               // the H4: current_props is the record
 #define JDS_REC      ((void *)&current_props)
+#define JDS_REC_F0   current_props._cal_frequency0
+#define JDS_REC_F1   current_props._cal_frequency1
 #define JDS_REC_SIZE sizeof(properties_t)
 static void jds_rec_seal(void) {
   current_props.magic = PROPERTIES_MAGIC;
@@ -100,6 +102,8 @@ static void jds_rec_apply(void) {}   // read straight into current_props; dt_sel
 #else                                // the simulator's slots hold fewer fields
 static properties_t jds_rec;
 #define JDS_REC      ((void *)&jds_rec)
+#define JDS_REC_F0   jds_rec._cal_frequency0
+#define JDS_REC_F1   jds_rec._cal_frequency1
 #define JDS_REC_SIZE sizeof(properties_t)
 static void jds_rec_seal(void) {
   jds_rec = (properties_t){cal_frequency0, cal_frequency1, frequency0, frequency1, cal_status, sweep_points, cal_sweep_points, current_props._reserved};
@@ -170,7 +174,11 @@ int jds_band_load(int b) {
   jds_path(path, b);
   bool ok = f_open(fs_file, path, FA_READ) == FR_OK;
   if (ok) { ok = f_read(fs_file, JDS_REC, JDS_REC_SIZE, &r) == FR_OK && r == JDS_REC_SIZE; f_close(fs_file); }
-  if (ok && jds_rec_ok()) { jds_rec_apply(); return JDS_SD_SLOT; }
+  // (R) A file made for another range (before the band margin changed, say) is not used:
+  // its points would not be the sweep's, and the view would be interpolated or uncalibrated
+  freq_t lo, hi;
+  dt_view_range(b, &lo, &hi);
+  if (ok && jds_rec_ok() && JDS_REC_F0 == lo && JDS_REC_F1 == hi) { jds_rec_apply(); return JDS_SD_SLOT; }
   // Unreadable: forget it, and put a whole record back in place of what was half read
   J.have &= ~(1u << b);
   { int sl = dt_any_cal_slot(); if (sl >= 0) load_properties(sl); }

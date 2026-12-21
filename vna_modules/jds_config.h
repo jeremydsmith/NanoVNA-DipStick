@@ -17,7 +17,7 @@
 
 // JDS features
 #define JDS_SETUPS            // calibrations on the SD card by band and setup; BATCH CALIBRATE
-#define JDS_BAND_MARGIN       // every band swept and calibrated with 500 kHz either side
+#define JDS_BAND_MARGIN       // every band swept and calibrated 5% of its frequency beyond each edge
 #define JDS_TARGETS           // K1KFX's TARGET on each band
 #define JDS_BANDS             // band lists: 40m to 10m, 2m and 70cm, GMRS
 #define JDS_TRIM_ADV          // Advanced: Smith, R + jX, Choke Check only

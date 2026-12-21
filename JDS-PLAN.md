@@ -64,7 +64,9 @@ is made by this firmware, so it knows exactly what each file holds.
 
 ## 4.3 Band margin and targets
 
-- Per-band margin, default ±500 kHz, editable per band.
+- Margin: 5% of the band's centre frequency beyond each edge (decided
+  2026-12-21; e.g. 10m 27.0 to 31.1 MHz, 2m 136.7 to 155.3 MHz). A card file
+  made for another range is not used (NO CAL until calibrated again).
 - **(R) The sweep and its calibration cover exactly the same range** (band ±
   margin, the same points), so the normal view uses calibrated points directly
   and nothing is interpolated.

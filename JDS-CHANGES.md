@@ -44,7 +44,9 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - With a setup in use, a band uses only that setup's file (else NO CAL, and
   CAL on Antenna Check opens Batch Calibrate with the band ticked). The status
   bar shows the setup's name in place of CAL OK.
-- Every band is swept and calibrated 500 kHz either side of its edges.
+- Every band is swept and calibrated 5% of its centre frequency beyond each
+  edge (10m: 26.56 to 31.14 MHz). A card file made for another range is not
+  used: the band shows NO CAL until it is calibrated again.
 - TARGET: 20m 14.150, 17m 18.110, 15m 21.200, 12m 24.930, 10m 28.300,
   GMRS 462.600 MHz.
 - Cost: about 6.4 KB of part A, 312 bytes of RAM.
@@ -79,7 +81,7 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
 - `JDS_TRIM_BW`: the row is left out (`dt_screens.c`); BAND EDGES stays.
   Freed 100 bytes.
 
-Part A free now: 20,808 bytes. Fixed RAM: 24,768 of 32,768.
+Part A free now: 20,744 bytes. Fixed RAM: 24,768 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.
