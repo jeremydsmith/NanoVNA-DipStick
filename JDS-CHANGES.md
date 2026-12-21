@@ -74,7 +74,12 @@ Switches `JDS_SETUPS`, `JDS_BAND_MARGIN`, `JDS_TARGETS`; code in
   which also hides Calibrate's LoRa/33cm row); DipStick's M_* numbers stay.
 - Freed: 11,648 bytes of part A, 752 bytes of RAM.
 
-Part A free now: 20,708 bytes. Fixed RAM: 24,768 of 32,768.
+### Antenna Check: no 2:1 WIDTH row
+
+- `JDS_TRIM_BW`: the row is left out (`dt_screens.c`); BAND EDGES stays.
+  Freed 100 bytes.
+
+Part A free now: 20,808 bytes. Fixed RAM: 24,768 of 32,768.
 
 The live simulator previews these (built with `-DJDS_SIM_TRIMS`); upstream's
 scripted tests build without them, so they still check the full DipStick.

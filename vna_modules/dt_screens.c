@@ -531,12 +531,14 @@ static void build_check(const dt_model_t *m) {
     cat(p, " " OHM);
   }
   row(y, rh, "Z AT TARGET", ok ? dt_strdup(b1) : "-", T->text); y += rh;
+#ifndef JDS_TRIM_BW                               // JDS: no 2:1 WIDTH row (band edges say enough)
   if (m->flags & DTM_BW_VALID) {
     char *p = b1;
     if (m->flags & (DTM_BW_EDGE_LO | DTM_BW_EDGE_HI)) *p++ = '>';
     dt_fmt_freq(p, m->bw);
   } else strcpy(b1, "none");
   row(y, rh, "2:1 WIDTH", ok ? dt_strdup(b1) : "-", T->text); y += rh;
+#endif
 #if !DT_SMALL        // 2.8": dropped, the sweep graph carries the edges
   if (ok && m->band_hi > m->band_lo) {
     // "HI" from 10:1 up, as on the SWR rows: an open or shorted port gives a huge or infinite SWR
